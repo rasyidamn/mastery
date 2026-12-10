@@ -34,3 +34,12 @@ export function outcomesToTest<T extends { status: OutcomeStatus }>(outcomes: T[
   const pending = outcomes.filter((o) => o.status !== "lulus");
   return pending.length ? pending : outcomes;
 }
+
+/**
+ * Status node setelah capaiannya diedit (ditambah/dihapus/diubah). Sama dengan setelah uji,
+ * kecuali node yang belum mulai tetap Belum mulai.
+ */
+export function nodeStatusAfterEdit(current: NodeStatus, outcomes: { status: OutcomeStatus }[]): NodeStatus {
+  if (current === "belum_mulai") return "belum_mulai";
+  return nodeStatusAfterTest(current, outcomes);
+}

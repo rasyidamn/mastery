@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyResults, decidePass, nodeStatusAfterTest, outcomesToTest } from "./test-rules";
+import { applyResults, decidePass, nodeStatusAfterEdit, nodeStatusAfterTest, outcomesToTest } from "./test-rules";
 
 describe("decidePass", () => {
   it("lulus hanya bila dijawab, tanpa petunjuk, dan penilai setuju", () => {
@@ -52,5 +52,13 @@ describe("outcomesToTest", () => {
   it("hanya yang belum lulus; semua bila sudah lulus semua", () => {
     expect(outcomesToTest([{ status: "lulus" }, { status: "belum" }])).toEqual([{ status: "belum" }]);
     expect(outcomesToTest([{ status: "lulus" }, { status: "lulus" }])).toHaveLength(2);
+  });
+});
+
+describe("nodeStatusAfterEdit", () => {
+  it("belum mulai tetap; lainnya mengikuti aturan uji", () => {
+    expect(nodeStatusAfterEdit("belum_mulai", [{ status: "belum" }])).toBe("belum_mulai");
+    expect(nodeStatusAfterEdit("dikuasai", [{ status: "lulus" }, { status: "belum" }])).toBe("perlu_diulang");
+    expect(nodeStatusAfterEdit("sedang_dipelajari", [{ status: "lulus" }])).toBe("dikuasai");
   });
 });

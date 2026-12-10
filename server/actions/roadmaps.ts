@@ -9,6 +9,7 @@ import { NODE_STATUSES, ROADMAP_MODES } from "@/lib/roadmap/constants";
 import { parseRoadmapJson, toRoadmapFile } from "@/lib/roadmap/format";
 import { db, schema } from "@/server/db";
 import { getRoadmap } from "@/server/queries/roadmaps";
+import { applyRoadmapEdit } from "@/server/roadmap-edit";
 import { changeNodeStatusManual, insertRoadmapFile } from "@/server/roadmap-store";
 
 // Aplikasi dipakai satu orang lewat Tailscale (SPEC §12), jadi tidak ada cek login di sini.
@@ -93,4 +94,17 @@ export async function setNodeStatusManual(input: { nodeId: string; status: strin
   if (!res.ok) return fail(res.error);
   revalidateAll();
   return ok(undefined);
+}
+
+/** Simpan editan roadmap aktif. Aturan & dampak progres ada di server/roadmap-edit.ts. */
+export async function saveRoadmapEditAction(
+  roadmapId: string,
+  file: unknown,
+): Promise<
+  | { ok: true; data: { reset: number; removedNodes: number; statusChanges: number } }
+  | { ok: false; error: string; errors?: string[] }
+> {
+  const r = await applyRoadmapEdit(roadmapId, file);
+  if (r.ok) revalidateAll();
+  return r;
 }

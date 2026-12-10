@@ -1,5 +1,6 @@
-import { Target } from "lucide-react";
+import { Pencil, Target } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { ExportButton } from "@/components/roadmap/export-button";
@@ -7,6 +8,7 @@ import { ModeToggle } from "@/components/roadmap/mode-toggle";
 import { NodeCard } from "@/components/roadmap/node-card";
 import { ProgressBar } from "@/components/roadmap/progress-bar";
 import { STATUS_STYLES } from "@/components/roadmap/status";
+import { Button } from "@/components/ui/button";
 import { NODE_STATUSES, NODE_STATUS_LABELS } from "@/lib/roadmap/constants";
 import { nodeProgress } from "@/lib/roadmap/progress";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,12 @@ export default async function RoadmapPage({ params }: PageProps<"/roadmap/[id]">
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <ModeToggle roadmapId={roadmap.id} mode={roadmap.mode} />
             <ExportButton roadmapId={roadmap.id} />
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/roadmap/${roadmap.id}/edit`}>
+                <Pencil />
+                Edit
+              </Link>
+            </Button>
           </div>
         </div>
         <p className="text-sm text-muted-foreground">{roadmap.goal}</p>

@@ -5,16 +5,33 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { StatusBadge } from "@/components/roadmap/status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { BLOOM_LABELS, BLOOM_LEVELS, MAX_OUTCOMES, MODE_LABELS, ROADMAP_MODES } from "@/lib/roadmap/constants";
+import { BLOOM_LABELS, BLOOM_LEVELS, MAX_OUTCOMES, MODE_LABELS, NODE_STATUS_LABELS, ROADMAP_MODES } from "@/lib/roadmap/constants";
 import { formatEstimate } from "@/lib/roadmap/display";
-import { parseRoadmapFile, type RoadmapFile } from "@/lib/roadmap/format";
+import { computeEditImpact, hasProgressImpact, type EditableFile, type EditImpact } from "@/lib/roadmap/editable";
+import { parseRoadmapFile } from "@/lib/roadmap/format";
 import { uniqueKey } from "@/lib/roadmap/outline";
 import { cn } from "@/lib/utils";
 import { activateDraftAction, saveDraftAction } from "@/server/actions/planner";
+import { saveRoadmapEditAction } from "@/server/actions/roadmaps";
 
+type RoadmapFile = EditableFile;
 type Phase = RoadmapFile["roadmap"]["phases"][number];
+
+/** draft = draf pembuat roadmap (simpan & aktifkan); roadmap = roadmap aktif (simpan perubahan). */
+export type EditorTarget = { kind: "draft"; sessionId: string } | { kind: "roadmap"; roadmapId: string };
 type Node = Phase["nodes"][number];
 type Outcome = Node["outcomes"][number];
 
@@ -31,16 +48,19 @@ function move<T>(list: T[], from: number, to: number): T[] {
 }
 
 /**
- * Tinjau & edit draf roadmap (SPEC §4 langkah 4): ubah judul, urutan, prasyarat, capaian, kriteria,
- * tambah/hapus fase dan node. Validasi sama dengan impor roadmap, dijalankan langsung saat mengetik.
+ * Editor roadmap: tinjau draf dari pembuat roadmap (SPEC §4 langkah 4) atau edit roadmap aktif (SPEC §11).
+ * Ubah judul, urutan, prasyarat, capaian, kriteria, tambah/hapus fase dan node. Validasi sama dengan impor,
+ * dijalankan langsung saat mengetik. Untuk roadmap aktif, dampak terhadap progres ditampilkan sebelum disimpan.
  */
-export function DraftEditor({ sessionId, initial }: { sessionId: string; initial: RoadmapFile }) {
+export function RoadmapEditor({ target, initial }: { target: EditorTarget; initial: RoadmapFile }) {
   const router = useRouter();
   const [file, setFile] = useState<RoadmapFile>(initial);
   const [dirty, setDirty] = useState(false);
   const [saving, startSave] = useTransition();
   const [activating, startActivate] = useTransition();
   const [serverErrors, setServerErrors] = useState<string[] | null>(null);
+  const [confirm, setConfirm] = useState<EditImpact | null>(null);
+  const isRoadmap = target.kind === "roadmap";
 
   const check = useMemo(() => parseRoadmapFile(file), [file]);
   const errors = check.ok ? [] : check.errors;
@@ -126,15 +146,44 @@ export function DraftEditor({ sessionId, initial }: { sessionId: string; initial
 
   const save = () =>
     startSave(async () => {
-      const res = await saveDraftAction(sessionId, file);
+      if (target.kind !== "draft") return;
+      const res = await saveDraftAction(target.sessionId, file);
       if (!res.ok) return void toast.error(res.error);
       setDirty(false);
       toast.success("Draf disimpan.");
     });
 
+  const saveRoadmap = () =>
+    startActivate(async () => {
+      if (target.kind !== "roadmap") return;
+      setConfirm(null);
+      const res = await saveRoadmapEditAction(target.roadmapId, file);
+      if (!res.ok) {
+        toast.error(res.error);
+        setServerErrors("errors" in res && res.errors ? res.errors : null);
+        return;
+      }
+      setDirty(false);
+      const { reset, statusChanges } = res.data;
+      toast.success(
+        ["Perubahan disimpan.", reset ? `${reset} capaian kembali Belum.` : null, statusChanges ? `${statusChanges} status node berubah.` : null]
+          .filter(Boolean)
+          .join(" "),
+      );
+      router.push(`/roadmap/${target.roadmapId}`);
+      router.refresh();
+    });
+
+  const requestSaveRoadmap = () => {
+    const impact = computeEditImpact(initial, file);
+    if (hasProgressImpact(impact) || impact.removedNodes.length) setConfirm(impact);
+    else saveRoadmap();
+  };
+
   const activate = () =>
     startActivate(async () => {
-      const res = await activateDraftAction(sessionId, file);
+      if (target.kind !== "draft") return;
+      const res = await activateDraftAction(target.sessionId, file);
       if (!res.ok) {
         toast.error(res.error);
         setServerErrors("errors" in res && res.errors ? res.errors : null);
@@ -236,11 +285,16 @@ export function DraftEditor({ sessionId, initial }: { sessionId: string; initial
             {phase.nodes.map((node, ni) => {
               const nodeErrors = check.ok ? [] : check.errors.filter((e) => e.includes(`(${node.key})`));
               return (
-                <li key={`${node.key}-${ni}`}>
+                <li key={node.id ?? `baru-${pi}-${ni}`}>
                   <details className="group rounded-xl border bg-card" open={nodeErrors.length > 0 ? true : undefined}>
                     <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
                       <span className="text-muted-foreground transition-transform group-open:rotate-90">›</span>
                       <span className="min-w-0 flex-1 truncate font-medium">{node.title || "(tanpa judul)"}</span>
+                      {isRoadmap && node.status && node.status !== "belum_mulai" ? (
+                        <span className="hidden sm:inline-flex">
+                          <StatusBadge status={node.status} />
+                        </span>
+                      ) : null}
                       {nodeErrors.length ? (
                         <TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-label="Ada masalah" />
                       ) : null}
@@ -276,7 +330,12 @@ export function DraftEditor({ sessionId, initial }: { sessionId: string; initial
                       <div className="space-y-2">
                         <p className="text-xs font-medium text-muted-foreground">Capaian belajar (2–5)</p>
                         {node.outcomes.map((o, oi) => (
-                          <div key={oi} className="space-y-2 rounded-lg border p-2.5">
+                          <div key={o.id ?? `baru-${oi}`} className="space-y-2 rounded-lg border p-2.5">
+                            {isRoadmap && o.status === "lulus" ? (
+                              <p className="text-xs text-emerald-700 dark:text-emerald-400">
+                                Lulus · mengubah pernyataan, Bloom, atau kriteria membuat capaian ini kembali Belum.
+                              </p>
+                            ) : null}
                             <div className="flex flex-wrap gap-2">
                               <input
                                 className={cn(input, "min-w-0 flex-1")}
@@ -462,6 +521,55 @@ export function DraftEditor({ sessionId, initial }: { sessionId: string; initial
         </Alert>
       ) : null}
 
+      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Perubahan ini memengaruhi progres</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm">
+                {confirm?.removedNodes.length ? (
+                  <div>
+                    <p className="font-medium text-foreground">Node dihapus (sesi, uji, dan catatannya ikut terhapus):</p>
+                    <ul className="list-disc pl-5">
+                      {confirm.removedNodes.map((n) => (
+                        <li key={n.title}>
+                          {n.title} · {NODE_STATUS_LABELS[n.status]}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {confirm?.removedOutcomes ? (
+                  <p>{confirm.removedOutcomes} capaian dihapus beserta bukti ujinya.</p>
+                ) : null}
+                {confirm?.resetOutcomes.length ? (
+                  <div>
+                    <p className="font-medium text-foreground">Capaian lulus yang diubah kembali Belum:</p>
+                    <ul className="list-disc pl-5">
+                      {confirm.resetOutcomes.map((o) => (
+                        <li key={o.node + o.statement}>
+                          {o.node}: {o.statement}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {confirm?.nodesWithNewOutcomes.length ? (
+                  <p>
+                    Node yang sudah dikuasai mendapat capaian baru dan menjadi Perlu diulang:{" "}
+                    {confirm.nodesWithNewOutcomes.join(", ")}.
+                  </p>
+                ) : null}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Kembali mengedit</AlertDialogCancel>
+            <AlertDialogAction onClick={saveRoadmap}>Simpan</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/90 backdrop-blur md:left-(--sidebar-width)">
         <div className="mx-auto flex max-w-4xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -473,21 +581,33 @@ export function DraftEditor({ sessionId, initial }: { sessionId: string; initial
             ) : (
               <>
                 <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
-                Siap diaktifkan
+                {isRoadmap ? "Valid" : "Siap diaktifkan"}
               </>
             )}
             {dirty ? " · belum disimpan" : ""}
           </p>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={save} disabled={busy || !dirty}>
-              {saving ? <Loader2 className="animate-spin" /> : <Save />}
-              Simpan draf
-            </Button>
-            <Button onClick={activate} disabled={busy || errors.length > 0}>
-              {activating ? <Loader2 className="animate-spin" /> : <Rocket />}
-              Aktifkan roadmap
-            </Button>
-          </div>
+          {isRoadmap ? (
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => router.back()} disabled={busy}>
+                Batal
+              </Button>
+              <Button onClick={requestSaveRoadmap} disabled={busy || !dirty || errors.length > 0}>
+                {activating ? <Loader2 className="animate-spin" /> : <Save />}
+                Simpan perubahan
+              </Button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={save} disabled={busy || !dirty}>
+                {saving ? <Loader2 className="animate-spin" /> : <Save />}
+                Simpan draf
+              </Button>
+              <Button onClick={activate} disabled={busy || errors.length > 0}>
+                {activating ? <Loader2 className="animate-spin" /> : <Rocket />}
+                Aktifkan roadmap
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

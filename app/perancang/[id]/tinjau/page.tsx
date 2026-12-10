@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { DraftEditor } from "@/components/planner/draft-editor";
+import { RoadmapEditor } from "@/components/roadmap/roadmap-editor";
 import { Button } from "@/components/ui/button";
 import { getPlanner } from "@/server/queries/planner";
 
@@ -43,7 +43,7 @@ export default async function ReviewDraftPage({ params }: PageProps<"/perancang/
           Roadmap ini sudah diaktifkan. Perubahan berikutnya dilakukan lewat editor roadmap (tahap 5), atau ekspor JSON, edit, lalu impor.
         </p>
       ) : (
-        <DraftEditor key={planner.draft.updatedAt.toISOString()} sessionId={planner.id} initial={planner.file} />
+        <RoadmapEditor key={planner.draft.updatedAt.toISOString()} target={{ kind: "draft", sessionId: planner.id }} initial={planner.file} />
       )}
     </div>
   );

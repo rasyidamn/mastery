@@ -3,7 +3,7 @@
 Aplikasi web pribadi untuk belajar mandiri berbasis roadmap bersama AI tutor. Konsep dan aturannya ada di
 [SPEC.md](SPEC.md). Stack dan pola kodenya mengikuti [FixLog](https://github.com/rasyidamn/fix-log).
 
-**Status:** tahap 4 (pembuat roadmap AI). Editor roadmap & halaman pelengkap menyusul di tahap 5.
+**Status:** tahap 5 (editor roadmap & halaman pelengkap). Siap-harian (sesi panjang, backup, VPS) menyusul di tahap 6.
 
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL 17 · Drizzle ORM ·
 Tailwind CSS v4 + shadcn/ui · Claude API (`@anthropic-ai/sdk`) · Vitest · pnpm
@@ -62,7 +62,7 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
     menyatakan capaian lulus; status hanya berubah lewat uji akhir (tahap 3).
   - Pengalaman chat dari FixLog: streaming, Stop (teks tersimpan), Buat ulang, Coba lagi, salin, lampiran gambar.
   - **Pemakaian AI** setiap jawaban dicatat di tabel `ai_usage` (token input/output/cache, biaya bila
-    dilaporkan provider) untuk halaman Pemakaian di tahap 5.
+    dilaporkan provider), ditampilkan di halaman Pemakaian.
 
 - **Uji akhir (tahap 3):** tombol *Uji akhir* (halaman node) atau *Mulai uji akhir* (chat) membuka `/node/[id]/uji`,
   lalu `/uji/[id]`.
@@ -86,8 +86,20 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
      fase & node. Validasinya sama dengan impor; *Aktifkan roadmap* baru bisa ditekan bila semuanya valid.
   Draf yang belum diaktifkan tampil di beranda.
 - **Ingatan tutor:** catatan node, kesalahan aktif, dan catatan node prasyarat ikut dikirim ke tutor.
+- **Edit roadmap aktif (tahap 5):** tombol *Edit* di halaman roadmap (`/roadmap/[id]/edit`), editor yang sama
+  dengan tinjau draf. Node & capaian dicocokkan lewat id, jadi mengubah judul, key, urutan, fase, atau prasyarat
+  tidak menghapus progres. Sebelum menyimpan, dampaknya ditampilkan dan harus dikonfirmasi:
+  - node/capaian yang dihapus ikut menghapus sesi, uji, dan catatannya;
+  - capaian *Lulus* yang pernyataan, Bloom, atau kriterianya diubah kembali *Belum*;
+  - status node yang capaiannya berubah dihitung ulang (node *Belum mulai* tetap) dan dicatat di riwayat status.
+- **Catatan** (`/catatan`): indeks catatan semua node per roadmap & fase, dengan jumlah kesalahan aktif.
+- **Riwayat uji** (`/bukti`): semua uji akhir yang sudah dinilai, menuju halaman bukti `/uji/[id]`.
+- **Pemakaian** (`/pemakaian`): biaya per hari (30 hari), per bulan, per kegunaan, dan per model. Biaya =
+  biaya yang dilaporkan provider (Claude Code CLI) atau perkiraan dari token × tarif di `lib/ai/pricing.ts`
+  (perbarui tabel itu bila tarif berubah; model tak dikenal ditampilkan "tanpa tarif").
 
-Logika murni ada di `lib/roadmap/` (`locks.ts`, `graph.ts`, `format.ts`, `progress.ts`) dan diuji di `*.test.ts`.
+Logika murni ada di `lib/roadmap/` (`locks.ts`, `graph.ts`, `format.ts`, `progress.ts`, `test-rules.ts`,
+`outline.ts`, `editable.ts`) dan `lib/ai/pricing.ts`, diuji di `*.test.ts`.
 
 ## Format berkas roadmap
 
@@ -136,14 +148,16 @@ Kesalahan struktur dasar dilaporkan dulu; key ganda, prasyarat, dan siklus dicek
 
 ```
 app/                  # halaman: beranda, roadmap/[id], roadmap/impor, node/[id], node/[id]/belajar, sesi/[id],
-                      #          node/[id]/uji, uji/[id], roadmap/baru, perancang/[id], perancang/[id]/tinjau
+                      #          node/[id]/uji, uji/[id], roadmap/baru, perancang/[id], perancang/[id]/tinjau,
+                      #          roadmap/[id]/edit, catatan, bukti, pemakaian
 app/api/sesi/stream/  # streaming jawaban tutor (NDJSON)
 app/api/perancang/stream/  # streaming wawancara pembuat roadmap
 components/chat/      # tampilan chat (porting FixLog) + header sesi & panel capaian
 components/test/      # form uji akhir
-components/planner/   # panel kerangka, tombol langkah, editor draf roadmap
+components/planner/   # panel kerangka, tombol langkah pembuat roadmap
+components/usage/     # grafik biaya harian
 components/notes/     # editor catatan, tombol perbarui catatan
-components/roadmap/   # kartu node, status, mode, ekspor/impor, dialog ubah status
+components/roadmap/   # kartu node, status, mode, ekspor/impor, dialog ubah status, editor roadmap
 lib/ai/               # provider AI (Claude API / Claude Code CLI), error Indonesia, prompt tutor
 components/ui/        # shadcn (disalin dari FixLog)
 lib/roadmap/          # logika murni + test
@@ -157,6 +171,7 @@ server/notes-service.ts  # catatan node & kesalahan dari sesi
 server/chat-turn.ts      # bagian bersama route streaming chat (giliran user, stream NDJSON, Stop)
 server/planner-service.ts  # pembuat roadmap: kerangka, perincian, simpan draf, aktifkan
 server/usage.ts          # pencatatan pemakaian AI per kegunaan (tutor, uji_*, catatan, perancang_*)
+server/roadmap-edit.ts   # terapkan editan roadmap aktif (pertahankan progres, hitung ulang status)
 scripts/              # seed, impor CLI
 data/contoh/          # roadmap contoh
 ```
