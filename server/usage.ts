@@ -3,7 +3,15 @@ import "server-only";
 import type { AIUsage } from "@/lib/ai";
 import { db, schema } from "@/server/db";
 
-export type UsagePurpose = "tutor" | "uji_soal" | "uji_petunjuk" | "uji_nilai" | "catatan";
+export type UsagePurpose =
+  | "tutor"
+  | "uji_soal"
+  | "uji_petunjuk"
+  | "uji_nilai"
+  | "catatan"
+  | "perancang"
+  | "perancang_kerangka"
+  | "perancang_rincian";
 
 /** Catat pemakaian token satu panggilan AI. Gagal mencatat tidak boleh menggagalkan fitur. */
 export async function recordUsage(

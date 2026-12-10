@@ -45,6 +45,7 @@ export const bloomLevelEnum = pgEnum("bloom_level", BLOOM_LEVELS);
 export const testStateEnum = pgEnum("test_state", TEST_STATES);
 export const mistakeStatusEnum = pgEnum("mistake_status", MISTAKE_STATUSES);
 export const mistakeSourceEnum = pgEnum("mistake_source", MISTAKE_SOURCES);
+export const chatKindEnum = pgEnum("chat_kind", ["tutor", "perancang"]);
 export const messageRoleEnum = pgEnum("message_role", ["user", "assistant"]);
 
 const timestamps = {
@@ -169,18 +170,24 @@ export const nodeStatusChanges = pgTable(
   ],
 );
 
-/** Sesi chat belajar. Satu node boleh punya banyak sesi (SPEC §5). */
+/**
+ * Sesi chat. tutor = belajar di satu node (SPEC §5; satu node boleh punya banyak sesi);
+ * perancang = wawancara pembuat roadmap (SPEC §4), tanpa node.
+ */
 export const chatSessions = pgTable(
   "chat_sessions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    nodeId: uuid("node_id")
-      .notNull()
-      .references(() => nodes.id, { onDelete: "cascade" }),
+    kind: chatKindEnum("kind").notNull().default("tutor"),
+    nodeId: uuid("node_id").references(() => nodes.id, { onDelete: "cascade" }),
     title: text("title").notNull().default("Sesi baru"),
     ...timestamps,
   },
-  (t) => [index("chat_sessions_node_idx").on(t.nodeId, t.updatedAt), index("chat_sessions_updated_idx").on(t.updatedAt)],
+  (t) => [
+    index("chat_sessions_node_idx").on(t.nodeId, t.updatedAt),
+    index("chat_sessions_updated_idx").on(t.updatedAt),
+    check("chat_sessions_kind_node_check", sql`(${t.kind} = 'tutor') = (${t.nodeId} IS NOT NULL)`),
+  ],
 );
 
 export const messages = pgTable(
@@ -330,6 +337,23 @@ export const mistakes = pgTable(
   ],
 );
 
+/**
+ * Draf roadmap dari pembuat roadmap AI (SPEC §4), terikat ke satu sesi perancang.
+ * outline = kerangka (fase, node, prasyarat); file = roadmap lengkap dalam format impor (RoadmapFile).
+ * Tahap diturunkan: tanpa outline = wawancara; outline tanpa file = kerangka; file = tinjau; roadmapId = aktif.
+ */
+export const roadmapDrafts = pgTable("roadmap_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  sessionId: uuid("session_id")
+    .notNull()
+    .unique()
+    .references(() => chatSessions.id, { onDelete: "cascade" }),
+  outline: jsonb("outline").$type<unknown>(),
+  file: jsonb("file").$type<unknown>(),
+  roadmapId: uuid("roadmap_id").references(() => roadmaps.id, { onDelete: "set null" }),
+  ...timestamps,
+});
+
 export const roadmapsRelations = relations(roadmaps, ({ many }) => ({
   phases: many(phases),
   nodes: many(nodes),
@@ -374,6 +398,11 @@ export const mistakesRelations = relations(mistakes, ({ one }) => ({
 export const chatSessionsRelations = relations(chatSessions, ({ one, many }) => ({
   node: one(nodes, { fields: [chatSessions.nodeId], references: [nodes.id] }),
   messages: many(messages),
+  draft: one(roadmapDrafts, { fields: [chatSessions.id], references: [roadmapDrafts.sessionId] }),
+}));
+
+export const roadmapDraftsRelations = relations(roadmapDrafts, ({ one }) => ({
+  session: one(chatSessions, { fields: [roadmapDrafts.sessionId], references: [chatSessions.id] }),
 }));
 
 export const messagesRelations = relations(messages, ({ one, many }) => ({
@@ -405,3 +434,4 @@ export type TestAttempt = typeof testAttempts.$inferSelect;
 export type TestItem = typeof testItems.$inferSelect;
 export type NoteSection = typeof noteSections.$inferSelect;
 export type Mistake = typeof mistakes.$inferSelect;
+export type RoadmapDraft = typeof roadmapDrafts.$inferSelect;

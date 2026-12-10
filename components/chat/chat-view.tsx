@@ -17,6 +17,27 @@ import { cn } from "@/lib/utils";
 import { stopReply } from "@/server/actions/sessions";
 import type { MessageDTO } from "@/server/queries/sessions";
 
+export type ChatKind = "tutor" | "perancang";
+
+const KIND = {
+  tutor: {
+    endpoint: "/api/sesi/stream",
+    path: "/sesi",
+    eyebrow: "Sesi belajar baru",
+    intro: "Tutor akan mengecek pemahaman awalmu dulu, lalu menjelaskan per capaian dengan pertanyaan terbuka.",
+    emptyPlaceholder: "Mulai dari mana? Ceritakan juga yang sudah kamu tahu…",
+    replyPlaceholder: "Jawab dengan kata-katamu sendiri…",
+  },
+  perancang: {
+    endpoint: "/api/perancang/stream",
+    path: "/perancang",
+    eyebrow: "Roadmap baru",
+    intro: "Perancang kurikulum akan mewawancaraimu sebentar: tujuan, level awal, waktu, konteks, dan sarana praktik.",
+    emptyPlaceholder: "Apa yang ingin kamu bisa lakukan setelah belajar?",
+    replyPlaceholder: "Balas…",
+  },
+} as const;
+
 export type Suggestion = { title: string; detail: string; prompt: string };
 
 /** Tombol cepat di atas kotak pesan (SPEC §11). */
@@ -33,6 +54,7 @@ type Phase = "idle" | "waiting" | "streaming";
 type Failure = { message: string; code?: string };
 
 export function ChatView({
+  kind = "tutor",
   sessionId: initialChatId,
   nodeId,
   nodeTitle,
@@ -43,9 +65,12 @@ export function ChatView({
   aiProblem,
   initialError = null,
 }: {
+  /** tutor = belajar di node; perancang = wawancara pembuat roadmap. */
+  kind?: ChatKind;
   sessionId: string | null;
-  /** Node yang dipelajari (dipakai untuk membuat sesi baru). */
-  nodeId: string;
+  /** Node yang dipelajari (tutor; dipakai untuk membuat sesi baru). */
+  nodeId?: string;
+  /** Judul di layar sesi baru. */
   nodeTitle: string;
   initialMessages: MessageDTO[];
   initialInput?: string;
@@ -59,6 +84,7 @@ export function ChatView({
   initialError?: string | null;
 }) {
   const router = useRouter();
+  const cfg = KIND[kind];
   const [chatId, setChatId] = useState(initialChatId);
   const [messages, setMessages] = useState(initialMessages);
   const [input, setInput] = useState(initialInput);
@@ -157,7 +183,7 @@ export function ChatView({
             chatIdRef.current = ev.sessionId;
             setChatId(ev.sessionId);
             // URL langsung menjadi /sesi/<id>, seperti aplikasi chat AI pada umumnya.
-            window.history.replaceState(null, "", `/sesi/${ev.sessionId}`);
+            window.history.replaceState(null, "", `${cfg.path}/${ev.sessionId}`);
             break;
           case "user":
             setMessages((prev) => prev.map((m) => (m.id === optimistic?.id ? ev.message : m)));
@@ -191,7 +217,7 @@ export function ChatView({
       };
 
       try {
-        const res = await fetch("/api/sesi/stream", {
+        const res = await fetch(cfg.endpoint, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(req),
@@ -247,16 +273,21 @@ export function ChatView({
       if (id) {
         if (newChatId && failed) {
           // Bawa kode error lewat URL agar pesannya tetap tampil setelah halaman disegarkan.
-          window.history.replaceState(null, "", `/sesi/${id}?gagal=${failed.code ?? "unknown"}`);
+          window.history.replaceState(null, "", `${cfg.path}/${id}?gagal=${failed.code ?? "unknown"}`);
         } else if (!failed && window.location.search.includes("gagal=")) {
-          window.history.replaceState(null, "", `/sesi/${id}`);
+          window.history.replaceState(null, "", `${cfg.path}/${id}`);
         }
       }
-      // Perbarui data halaman (status node, daftar sesi).
-      router.refresh();
+      if (kind === "perancang" && newChatId && !failed) {
+        // Halaman perancang punya panel kerangka; muat halaman sesinya sendiri.
+        router.replace(`${cfg.path}/${newChatId}`);
+      } else {
+        // Perbarui data halaman (status node, daftar sesi).
+        router.refresh();
+      }
       textareaRef.current?.focus();
     },
-    [router],
+    [router, cfg.endpoint, cfg.path, kind],
   );
 
   const addImages = async (files: File[]) => {
@@ -315,7 +346,7 @@ export function ChatView({
     void runStream(
       {
         action: "send",
-        ...(chatId ? { sessionId: chatId } : { nodeId }),
+        ...(chatId ? { sessionId: chatId } : kind === "tutor" ? { nodeId } : {}),
         content,
         ...(payload.length ? { images: payload } : {}),
       },
@@ -355,7 +386,7 @@ export function ChatView({
       onSubmit={() => void send()}
       onStop={() => void stop()}
       busy={busy}
-      placeholder={messages.length ? "Jawab dengan kata-katamu sendiri…" : "Mulai dari mana? Ceritakan juga yang sudah kamu tahu…"}
+      placeholder={messages.length ? cfg.replyPlaceholder : cfg.emptyPlaceholder}
       disabled={!!locked}
       autoFocus
     />
@@ -370,7 +401,7 @@ export function ChatView({
   ) : null;
 
   const quickActions =
-    messages.length && !locked ? (
+    kind === "tutor" && messages.length && !locked ? (
       <div className="mb-2 flex flex-wrap gap-1.5">
         {QUICK_ACTIONS.map((a) => (
           <Button
@@ -411,11 +442,9 @@ export function ChatView({
           <div className="flex flex-col items-center gap-4 text-center">
             <AssistantAvatar className="size-12 [&_svg]:size-6" />
             <div className="space-y-2">
-              <p className="text-sm text-muted-foreground">Sesi belajar baru</p>
+              <p className="text-sm text-muted-foreground">{cfg.eyebrow}</p>
               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{nodeTitle}</h1>
-              <p className="text-muted-foreground">
-                Tutor akan mengecek pemahaman awalmu dulu, lalu menjelaskan per capaian dengan pertanyaan terbuka.
-              </p>
+              <p className="text-muted-foreground">{cfg.intro}</p>
             </div>
           </div>
           {aiAlert}

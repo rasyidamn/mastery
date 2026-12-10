@@ -1,6 +1,6 @@
 "use client";
 
-import { FileUp, GraduationCap, House } from "lucide-react";
+import { FileUp, GraduationCap, House, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -21,7 +21,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
-const NAV_ITEMS = [{ href: "/", label: "Beranda", icon: House, exact: true }] as const;
+const NAV_ITEMS = [
+  { href: "/", label: "Beranda", icon: House, exact: true },
+  { href: "/roadmap/impor", label: "Impor roadmap", icon: FileUp, exact: true },
+] as const;
 
 function NavItems({ pathname }: { pathname: string | null }) {
   const { setOpenMobile } = useSidebar();
@@ -67,9 +70,9 @@ export function AppSidebar({ footer, roadmaps }: { footer?: ReactNode; roadmaps?
           </span>
         </Link>
         <Button asChild variant="outline" className="h-9 justify-start gap-2 rounded-lg bg-background shadow-xs">
-          <Link href="/roadmap/impor" onClick={() => setOpenMobile(false)}>
-            <FileUp />
-            Impor roadmap
+          <Link href="/roadmap/baru" onClick={() => setOpenMobile(false)}>
+            <Sparkles />
+            Roadmap baru
           </Link>
         </Button>
       </SidebarHeader>

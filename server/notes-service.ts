@@ -27,7 +27,8 @@ export async function updateNotesFromSession(sessionId: string): Promise<NotesRe
     where: eq(chatSessions.id, sessionId),
     with: { node: true },
   });
-  if (!session) return { ok: false, error: "Sesi tidak ditemukan." };
+  if (!session?.node || !session.nodeId) return { ok: false, error: "Sesi tidak ditemukan." };
+  const node = session.node;
   const nodeId = session.nodeId;
 
   const [history, nodeOutcomes] = await Promise.all([
@@ -54,7 +55,7 @@ export async function updateNotesFromSession(sessionId: string): Promise<NotesRe
         {
           role: "user",
           content: notesWriterPrompt({
-            nodeTitle: session.node.title,
+            nodeTitle: node.title,
             outcomes: nodeOutcomes.map((o, i) => ({ number: i + 1, statement: o.statement, bloom: o.bloom })),
             sections: memory.sections.map((s) => ({
               outcome: s.number,

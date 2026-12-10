@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/sesi/[id]">): Pro
 export default async function SessionPage({ params, searchParams }: PageProps<"/sesi/[id]">) {
   const [{ id }, { gagal }] = await Promise.all([params, searchParams]);
   const session = await getSessionWithMessages(id);
-  if (!session) notFound();
+  if (!session?.nodeId) notFound();
   const roadmapId = await getNodeRoadmapId(session.nodeId);
   const roadmap = roadmapId ? await getRoadmap(roadmapId) : null;
   const node = roadmap?.nodesById[session.nodeId];

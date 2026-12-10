@@ -1,4 +1,4 @@
-import { ArrowRight, FileUp, Map as MapIcon, MessageSquare } from "lucide-react";
+import { ArrowRight, FileUp, Map as MapIcon, MessageSquare, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -7,12 +7,16 @@ import { ProgressBar } from "@/components/roadmap/progress-bar";
 import { Button } from "@/components/ui/button";
 import { MODE_LABELS } from "@/lib/roadmap/constants";
 import { listRoadmaps } from "@/server/queries/roadmaps";
+import { listOpenDrafts } from "@/server/queries/planner";
 import { getLatestSession } from "@/server/queries/sessions";
+import { formatDateTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Beranda" };
 
+const DRAFT_STAGE_LABELS = { wawancara: "Wawancara", kerangka: "Kerangka siap", tinjau: "Menunggu ditinjau", aktif: "Aktif" } as const;
+
 export default async function HomePage() {
-  const [roadmaps, latest] = await Promise.all([listRoadmaps(), getLatestSession()]);
+  const [roadmaps, latest, drafts] = await Promise.all([listRoadmaps(), getLatestSession(), listOpenDrafts()]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -20,12 +24,20 @@ export default async function HomePage() {
         title="Roadmap belajar"
         description="Materi dianggap selesai hanya setelah lulus uji akhir."
         actions={
-          <Button asChild>
-            <Link href="/roadmap/impor">
-              <FileUp />
-              Impor roadmap
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/roadmap/impor">
+                <FileUp />
+                Impor
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link href="/roadmap/baru">
+                <Sparkles />
+                Roadmap baru
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -45,6 +57,28 @@ export default async function HomePage() {
           </span>
           <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
         </Link>
+      ) : null}
+
+      {drafts.length ? (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Draf roadmap</h2>
+          <ul className="divide-y rounded-2xl border">
+            {drafts.map((d) => (
+              <li key={d.id}>
+                <Link
+                  href={d.stage === "tinjau" ? `/perancang/${d.id}/tinjau` : `/perancang/${d.id}`}
+                  className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/50"
+                >
+                  <Sparkles className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{d.title}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {DRAFT_STAGE_LABELS[d.stage]} · {formatDateTime(d.updatedAt)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {roadmaps.length === 0 ? (

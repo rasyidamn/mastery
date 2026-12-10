@@ -76,7 +76,7 @@ export async function getSession(sessionId: string) {
   if (!idSchema.safeParse(sessionId).success) return { error: "ID sesi tidak valid." } as const;
   const session = await db.query.chatSessions.findFirst({
     where: eq(chatSessions.id, sessionId),
-    columns: { id: true, nodeId: true, createdAt: true },
+    columns: { id: true, kind: true, nodeId: true, createdAt: true },
   });
   if (!session) return { error: "Sesi tidak ditemukan." } as const;
   return { session } as const;

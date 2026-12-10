@@ -3,7 +3,7 @@
 Aplikasi web pribadi untuk belajar mandiri berbasis roadmap bersama AI tutor. Konsep dan aturannya ada di
 [SPEC.md](SPEC.md). Stack dan pola kodenya mengikuti [FixLog](https://github.com/rasyidamn/fix-log).
 
-**Status:** tahap 3 (hasil belajar: uji akhir, catatan, kesalahan). Pembuat roadmap AI menyusul di tahap 4.
+**Status:** tahap 4 (pembuat roadmap AI). Editor roadmap & halaman pelengkap menyusul di tahap 5.
 
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL 17 · Drizzle ORM ·
 Tailwind CSS v4 + shadcn/ui · Claude API (`@anthropic-ai/sdk`) · Vitest · pnpm
@@ -77,6 +77,14 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
   catatan. Bagian yang diedit pelajar tidak ditimpa; tulisan AI berikutnya muncul sebagai *Tambahan AI*.
 - **Kesalahan yang pernah dibuat:** dicatat dari sesi (saat perbarui catatan) dan dari uji akhir, berstatus
   *aktif* atau *teratasi* (dengan bukti jawaban benar tanpa petunjuk).
+- **Pembuat roadmap AI (tahap 4):** *Roadmap baru* (`/roadmap/baru` → `/perancang/[id]`).
+  1. Wawancara dengan AI perancang kurikulum (tujuan, level awal, waktu, konteks, sarana praktik).
+  2. *Susun kerangka*: fase, node, prasyarat (bisa direvisi lewat chat lalu *Susun ulang kerangka*).
+  3. *Rinci semua node*: capaian + Bloom + kriteria lulus + latihan + waktu, per fase secara paralel; node yang
+     melanggar aturan (jumlah capaian, kata kerja kabur) diminta diperbaiki sekali.
+  4. *Tinjau & edit* (`/perancang/[id]/tinjau`): edit judul, urutan, prasyarat, capaian, kriteria, tambah/hapus
+     fase & node. Validasinya sama dengan impor; *Aktifkan roadmap* baru bisa ditekan bila semuanya valid.
+  Draf yang belum diaktifkan tampil di beranda.
 - **Ingatan tutor:** catatan node, kesalahan aktif, dan catatan node prasyarat ikut dikirim ke tutor.
 
 Logika murni ada di `lib/roadmap/` (`locks.ts`, `graph.ts`, `format.ts`, `progress.ts`) dan diuji di `*.test.ts`.
@@ -128,10 +136,12 @@ Kesalahan struktur dasar dilaporkan dulu; key ganda, prasyarat, dan siklus dicek
 
 ```
 app/                  # halaman: beranda, roadmap/[id], roadmap/impor, node/[id], node/[id]/belajar, sesi/[id],
-                      #          node/[id]/uji, uji/[id]
+                      #          node/[id]/uji, uji/[id], roadmap/baru, perancang/[id], perancang/[id]/tinjau
 app/api/sesi/stream/  # streaming jawaban tutor (NDJSON)
+app/api/perancang/stream/  # streaming wawancara pembuat roadmap
 components/chat/      # tampilan chat (porting FixLog) + header sesi & panel capaian
 components/test/      # form uji akhir
+components/planner/   # panel kerangka, tombol langkah, editor draf roadmap
 components/notes/     # editor catatan, tombol perbarui catatan
 components/roadmap/   # kartu node, status, mode, ekspor/impor, dialog ubah status
 lib/ai/               # provider AI (Claude API / Claude Code CLI), error Indonesia, prompt tutor
@@ -144,7 +154,9 @@ server/roadmap-store.ts  # operasi tulis yang dipakai actions & script
 server/chat-service.ts   # aturan chat: node terkunci, mulai belajar, riwayat, ingatan tutor
 server/test-service.ts   # uji akhir: susun soal, petunjuk, penilaian, perubahan status
 server/notes-service.ts  # catatan node & kesalahan dari sesi
-server/usage.ts          # pencatatan pemakaian AI (tutor, uji_soal, uji_petunjuk, uji_nilai, catatan)
+server/chat-turn.ts      # bagian bersama route streaming chat (giliran user, stream NDJSON, Stop)
+server/planner-service.ts  # pembuat roadmap: kerangka, perincian, simpan draf, aktifkan
+server/usage.ts          # pencatatan pemakaian AI per kegunaan (tutor, uji_*, catatan, perancang_*)
 scripts/              # seed, impor CLI
 data/contoh/          # roadmap contoh
 ```
