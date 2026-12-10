@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17
+    container_name: mastery-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mastery
+      POSTGRES_PASSWORD: mastery
+      POSTGRES_DB: mastery
+    ports:
+      # 5434 di host, karena 5432 (PostgreSQL lokal) dan 5433 (FixLog) sudah dipakai
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - mastery-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mastery -d mastery"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mastery-pgdata:

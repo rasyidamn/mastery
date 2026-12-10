@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "roadmap": {
+    "title": "Jaringan dasar untuk IT support",
+    "goal": "Mampu merancang pengalamatan jaringan kantor kecil, mengonfigurasi layanan dasarnya, dan mendiagnosis gangguan koneksi secara sistematis.",
+    "finalOutcomes": [
+      "Merancang skema IP dan VLAN untuk kantor dengan beberapa divisi",
+      "Mendiagnosis keluhan \"internet mati\" dari sisi PC sampai gateway dengan langkah yang bisa dipertanggungjawabkan",
+      "Menjelaskan peran DHCP, DNS, dan routing ketika terjadi gangguan"
+    ],
+    "mode": "berurutan",
+    "phases": [
+      {
+        "title": "Dasar pengalamatan IP",
+        "description": "Bilangan biner, IPv4, dan pembagian network.",
+        "nodes": [
+          {
+            "key": "biner-ip",
+            "title": "Biner & IP address",
+            "summary": "Konversi desimal–biner, struktur alamat IPv4, network dan host portion.",
+            "practice": "Konversi 10 alamat IP ke biner dan sebaliknya; tentukan network address dari IP + subnet mask.",
+            "estimateMinutes": 120,
+            "prerequisites": [],
+            "outcomes": [
+              {
+                "statement": "Mengonversi oktet IPv4 antara desimal dan biner",
+                "bloom": "menerapkan",
+                "passCriteria": "Semua konversi benar tanpa kalkulator, dan menunjukkan nilai posisi bit (128, 64, …, 1) yang dipakai."
+              },
+              {
+                "statement": "Menentukan network address dari IP dan subnet mask",
+                "bloom": "menerapkan",
+                "passCriteria": "Network address benar, dan menjelaskan bahwa hasilnya didapat dari operasi AND antara IP dan mask."
+              },
+              {
+                "statement": "Menjelaskan perbedaan alamat private dan public",
+                "bloom": "memahami",
+                "passCriteria": "Menyebut ketiga rentang private (10/8, 172.16/12, 192.168/16) dan alasan alamat private butuh NAT untuk ke internet."
+              }
+            ]
+          },
+          {
+            "key": "subnetting-cidr",
+            "title": "Subnetting dengan CIDR",
+            "summary": "Prefix CIDR, jumlah host, dan VLSM.",
+            "practice": "Soal hitung host /24–/30 dan kasus pembagian jaringan kantor untuk 5 divisi.",
+            "estimateMinutes": 180,
+            "prerequisites": ["biner-ip"],
+            "outcomes": [
+              {
+                "statement": "Menghitung jumlah host dari prefix /24 sampai /30",
+                "bloom": "menerapkan",
+                "passCriteria": "Semua hasil hitung benar, memakai rumus 2^(32−prefix) − 2, dan menjelaskan kenapa dikurangi 2."
+              },
+              {
+                "statement": "Membagi satu network untuk 5 divisi dengan kebutuhan host berbeda",
+                "bloom": "menganalisis",
+                "passCriteria": "Setiap subnet cukup untuk kebutuhannya, tidak ada subnet yang tumpang tindih, dan network/broadcast tiap subnet benar."
+              },
+              {
+                "statement": "Menjelaskan alasan memilih VLSM dibanding pembagian sama rata",
+                "bloom": "mengevaluasi",
+                "passCriteria": "Menyebut pemborosan alamat pada pembagian sama rata, disertai contoh angka dari kasusnya sendiri."
+              }
+            ]
+          },
+          {
+            "key": "proyek-alamat-kantor",
+            "title": "Proyek: rencana alamat kantor kecil",
+            "summary": "Menggabungkan biner, subnetting, dan VLSM menjadi satu dokumen rencana alamat.",
+            "practice": "Susun tabel alamat untuk kantor 60 orang dengan 4 divisi, ruang server, dan WiFi tamu.",
+            "estimateMinutes": 150,
+            "prerequisites": ["subnetting-cidr"],
+            "outcomes": [
+              {
+                "statement": "Menyusun tabel pengalamatan lengkap untuk sebuah kantor",
+                "bloom": "mencipta",
+                "passCriteria": "Tabel berisi network, prefix, rentang host, gateway, dan broadcast untuk tiap segmen; semua angka benar dan ada ruang untuk pertumbuhan."
+              },
+              {
+                "statement": "Mempertahankan pilihan ukuran subnet di depan kebutuhan pertumbuhan",
+                "bloom": "mengevaluasi",
+                "passCriteria": "Memberi alasan ukuran tiap subnet berdasarkan jumlah perangkat saat ini dan perkiraan pertumbuhan, bukan sekadar \"supaya aman\"."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Layanan jaringan",
+        "description": "Layanan yang membuat PC bisa terhubung: DHCP, DNS, dan routing.",
+        "nodes": [
+          {
+            "key": "dhcp",
+            "title": "DHCP",
+            "summary": "Proses DORA, scope, lease, dan reservasi.",
+            "practice": "Baca output ipconfig /all dan identifikasi server DHCP, lease, dan gateway; analisis kasus PC mendapat 169.254.x.x.",
+            "estimateMinutes": 90,
+            "prerequisites": ["biner-ip"],
+            "outcomes": [
+              {
+                "statement": "Menjelaskan urutan proses DORA",
+                "bloom": "memahami",
+                "passCriteria": "Menyebut keempat pesan (Discover, Offer, Request, Acknowledge) secara berurutan beserta siapa pengirimnya dan apakah broadcast atau unicast."
+              },
+              {
+                "statement": "Mendiagnosis PC yang mendapat alamat 169.254.x.x",
+                "bloom": "menganalisis",
+                "passCriteria": "Menjelaskan bahwa itu APIPA karena DHCP tidak menjawab, dan menyebut minimal 3 langkah cek yang berurutan (kabel/link, VLAN/port, server DHCP/scope penuh)."
+              }
+            ]
+          },
+          {
+            "key": "dns",
+            "title": "DNS",
+            "summary": "Resolusi nama, record A/CNAME/MX, cache, dan nslookup.",
+            "practice": "Gunakan nslookup ke beberapa server DNS; bedakan masalah DNS dari masalah koneksi.",
+            "estimateMinutes": 90,
+            "prerequisites": ["biner-ip"],
+            "outcomes": [
+              {
+                "statement": "Menjelaskan alur resolusi nama dari PC sampai server authoritative",
+                "bloom": "memahami",
+                "passCriteria": "Menyebut cache lokal, resolver, root, TLD, dan authoritative secara berurutan."
+              },
+              {
+                "statement": "Membedakan gangguan DNS dari gangguan koneksi memakai ping dan nslookup",
+                "bloom": "menganalisis",
+                "passCriteria": "Menunjukkan uji ping ke IP vs ke nama, menafsirkan hasil keduanya dengan benar, dan menarik kesimpulan yang sesuai."
+              },
+              {
+                "statement": "Memilih jenis record DNS yang tepat untuk sebuah kebutuhan",
+                "bloom": "menerapkan",
+                "passCriteria": "Memilih A, CNAME, atau MX dengan benar untuk tiap kasus yang diberikan dan memberi alasannya."
+              }
+            ]
+          },
+          {
+            "key": "routing-dasar",
+            "title": "Routing & default gateway",
+            "summary": "Kapan paket dikirim ke gateway, tabel routing, dan traceroute.",
+            "practice": "Baca tabel routing (route print) dan hasil tracert; tentukan di hop mana gangguan terjadi.",
+            "estimateMinutes": 120,
+            "prerequisites": ["subnetting-cidr"],
+            "outcomes": [
+              {
+                "statement": "Menentukan apakah sebuah paket dikirim langsung atau lewat gateway",
+                "bloom": "menerapkan",
+                "passCriteria": "Keputusan benar untuk semua pasangan IP asal–tujuan yang diberikan, dengan alasan berdasarkan network address masing-masing."
+              },
+              {
+                "statement": "Menafsirkan hasil traceroute untuk menemukan titik gangguan",
+                "bloom": "menganalisis",
+                "passCriteria": "Menunjukkan hop terakhir yang menjawab, membedakan timeout biasa (ICMP diblokir) dari putusnya jalur, dan menyebut langkah berikutnya."
+              }
+            ]
+          },
+          {
+            "key": "proyek-diagnosis",
+            "title": "Proyek: diagnosis \"internet mati\"",
+            "summary": "Menggabungkan DHCP, DNS, dan routing menjadi alur diagnosis yang sistematis.",
+            "practice": "Kerjakan 3 studi kasus keluhan \"internet mati\" dengan gejala berbeda; tulis alur diagnosis dan hasilnya.",
+            "estimateMinutes": 150,
+            "prerequisites": ["dhcp", "dns", "routing-dasar"],
+            "outcomes": [
+              {
+                "statement": "Menyusun alur diagnosis berlapis untuk keluhan \"internet mati\"",
+                "bloom": "mencipta",
+                "passCriteria": "Alur berurutan dari fisik/link → IP/DHCP → gateway → DNS → layanan tujuan, dengan perintah dan hasil yang diharapkan di tiap langkah."
+              },
+              {
+                "statement": "Mendiagnosis penyebab gangguan dari data yang diberikan",
+                "bloom": "menganalisis",
+                "passCriteria": "Menemukan penyebab yang benar untuk setiap studi kasus dan menunjuk bukti (output perintah) yang mendukungnya."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Segmentasi jaringan",
+        "description": "Memisahkan jaringan per kebutuhan dengan VLAN.",
+        "nodes": [
+          {
+            "key": "vlan",
+            "title": "VLAN",
+            "summary": "Access dan trunk port, tagging 802.1Q, dan inter-VLAN routing.",
+            "practice": "Rancang konfigurasi port switch untuk 3 VLAN; analisis kasus PC yang salah VLAN.",
+            "estimateMinutes": 150,
+            "prerequisites": ["subnetting-cidr"],
+            "outcomes": [
+              {
+                "statement": "Menjelaskan perbedaan access port dan trunk port",
+                "bloom": "memahami",
+                "passCriteria": "Menjelaskan bahwa access port membawa satu VLAN tanpa tag dan trunk membawa banyak VLAN dengan tag 802.1Q, beserta contoh pemakaiannya."
+              },
+              {
+                "statement": "Mengonfigurasi port switch untuk beberapa VLAN",
+                "bloom": "menerapkan",
+                "passCriteria": "Konfigurasi menetapkan mode dan VLAN yang benar untuk setiap port, termasuk trunk ke router/switch lain."
+              },
+              {
+                "statement": "Mendiagnosis PC yang tidak bisa mengakses jaringan karena salah VLAN",
+                "bloom": "menganalisis",
+                "passCriteria": "Mengaitkan gejala (IP dari subnet lain atau APIPA) dengan VLAN port, dan menyebut perintah untuk memastikannya."
+              }
+            ]
+          },
+          {
+            "key": "proyek-vlan-kantor",
+            "title": "Proyek: VLAN per divisi",
+            "summary": "Menerapkan rencana alamat kantor ke dalam desain VLAN dan routing antar-VLAN.",
+            "practice": "Lanjutkan proyek rencana alamat: petakan setiap subnet ke VLAN, rancang port switch, dan aturan akses antar-VLAN.",
+            "estimateMinutes": 180,
+            "prerequisites": ["vlan", "routing-dasar", "proyek-alamat-kantor"],
+            "outcomes": [
+              {
+                "statement": "Merancang pemetaan subnet ke VLAN beserta gateway-nya",
+                "bloom": "mencipta",
+                "passCriteria": "Setiap subnet punya satu VLAN dan satu gateway yang konsisten dengan rencana alamat, dan port uplink diatur sebagai trunk."
+              },
+              {
+                "statement": "Menilai aturan akses antar-VLAN dari sisi keamanan",
+                "bloom": "mengevaluasi",
+                "passCriteria": "Menjelaskan VLAN mana yang boleh saling akses dan alasannya (mis. WiFi tamu hanya ke internet), serta risiko bila semua dibuka."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

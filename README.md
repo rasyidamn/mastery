@@ -1,0 +1,129 @@
+# Mastery
+
+Aplikasi web pribadi untuk belajar mandiri berbasis roadmap bersama AI tutor. Konsep dan aturannya ada di
+[SPEC.md](SPEC.md). Stack dan pola kodenya mengikuti [FixLog](https://github.com/rasyidamn/fix-log).
+
+**Status:** tahap 2 (chat tutor). Uji akhir menyusul di tahap 3.
+
+**Stack:** Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL 17 · Drizzle ORM ·
+Tailwind CSS v4 + shadcn/ui · Claude API (`@anthropic-ai/sdk`) · Vitest · pnpm
+
+## Menjalankan
+
+```bash
+pnpm install
+cp .env.example .env
+
+pnpm db:up          # PostgreSQL (Docker) di localhost:5434
+pnpm db:migrate     # terapkan migrasi
+pnpm db:seed        # roadmap contoh "Jaringan dasar untuk IT support" (aman diulang)
+
+pnpm dev            # http://localhost:3001
+```
+
+Isi bagian AI di `.env`:
+
+- `AI_PROVIDER=anthropic` untuk pemakaian harian. Kredensial: jalankan `ant auth login` di server, atau isi
+  `ANTHROPIC_API_KEY`. Model bawaan `claude-opus-5-5`, effort `medium` (`AI_EFFORT`).
+- `AI_PROVIDER=claude-cli` untuk testing lokal memakai Claude Code yang sudah login (memakai kuota akun Claude Code).
+
+Port dipilih supaya tidak bentrok dengan FixLog (PostgreSQL 5433, app 3000). Dev server bisa dibuka dari
+perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
+
+## Script
+
+| Perintah | Fungsi |
+|---|---|
+| `pnpm dev` / `pnpm build` / `pnpm start` | Development / build / produksi (port 3001) |
+| `pnpm test` | Unit test logika roadmap, konfigurasi AI, prompt tutor (Vitest) |
+| `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript |
+| `pnpm db:up` / `pnpm db:down` | Nyalakan / matikan container PostgreSQL |
+| `pnpm db:generate --name=x` | Buat migrasi dari perubahan `server/db/schema.ts` |
+| `pnpm db:migrate` | Terapkan migrasi |
+| `pnpm db:seed` | Isi roadmap contoh |
+| `pnpm roadmap:import <berkas.json>` | Impor roadmap dari terminal |
+
+## Aturan yang sudah berjalan
+
+- **Kunci node:** hanya prasyarat yang mengunci, fase tidak. Prasyarat terpenuhi bila statusnya *Dikuasai*
+  atau *Perlu diulang*.
+  - Mode **berurutan**: node terkunci sampai semua prasyaratnya terpenuhi.
+  - Mode **bebas**: semua terbuka; node dengan prasyarat yang belum dikuasai diberi peringatan.
+- **Ubah status manual** wajib diberi alasan; tercatat di riwayat status node (juga dijaga CHECK di database).
+- **Impor/ekspor** roadmap dalam format JSON (lihat di bawah). Ekspor hanya berisi definisi roadmap, bukan progres.
+
+- **Chat tutor (tahap 2):** tombol *Mulai belajar* di halaman node membuka sesi baru (`/node/[id]/belajar`);
+  setelah pesan pertama, sesi tersimpan di `/sesi/[id]` dan bisa dilanjutkan kapan saja. Satu node boleh punya
+  banyak sesi.
+  - Node terkunci tidak bisa dipelajari; sesi lamanya tetap bisa dibaca.
+  - Pesan pertama di node *Belum mulai* mengubahnya menjadi *Sedang dipelajari* (otomatis, tercatat di riwayat).
+  - Tutor mendapat konteks node (tujuan roadmap, capaian + Bloom + kriteria + status, prasyarat) dan mengikuti
+    alur SPEC §5: pertanyaan terbuka, satu potongan per balasan, petunjuk bertingkat. Tutor tidak boleh
+    menyatakan capaian lulus; status hanya berubah lewat uji akhir (tahap 3).
+  - Pengalaman chat dari FixLog: streaming, Stop (teks tersimpan), Buat ulang, Coba lagi, salin, lampiran gambar.
+  - **Pemakaian AI** setiap jawaban dicatat di tabel `ai_usage` (token input/output/cache, biaya bila
+    dilaporkan provider) untuk halaman Pemakaian di tahap 5.
+
+Logika murni ada di `lib/roadmap/` (`locks.ts`, `graph.ts`, `format.ts`, `progress.ts`) dan diuji di `*.test.ts`.
+
+## Format berkas roadmap
+
+Contoh lengkap: [data/contoh/jaringan-dasar.json](data/contoh/jaringan-dasar.json).
+
+```jsonc
+{
+  "version": 1,
+  "roadmap": {
+    "title": "…",
+    "goal": "Apa yang ingin bisa dilakukan",
+    "finalOutcomes": ["…"],
+    "mode": "berurutan",             // atau "bebas"
+    "phases": [
+      {
+        "title": "…",
+        "description": "…",
+        "nodes": [
+          {
+            "key": "subnetting-cidr",      // unik; huruf kecil, angka, - dan _
+            "title": "Subnetting dengan CIDR",
+            "summary": "…",
+            "practice": "…",
+            "estimateMinutes": 180,
+            "prerequisites": ["biner-ip"], // key node lain
+            "outcomes": [                  // 2–5 capaian
+              {
+                "statement": "Menghitung jumlah host dari prefix /24 sampai /30",
+                "bloom": "menerapkan",     // mengingat | memahami | menerapkan | menganalisis | mengevaluasi | mencipta
+                "passCriteria": "Apa yang harus ada di jawaban yang benar"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Validasi: 2–5 capaian per node, level Bloom valid, pernyataan capaian tidak diawali kata kerja tidak terukur
+(*memahami, mengetahui, mengerti, mengenal*), key unik, prasyarat merujuk key yang ada, dan prasyarat tidak berputar.
+Kesalahan struktur dasar dilaporkan dulu; key ganda, prasyarat, dan siklus dicek setelah struktur valid.
+
+## Struktur folder
+
+```
+app/                  # halaman: beranda, roadmap/[id], roadmap/impor, node/[id], node/[id]/belajar, sesi/[id]
+app/api/sesi/stream/  # streaming jawaban tutor (NDJSON)
+components/chat/      # tampilan chat (porting FixLog) + header sesi & panel capaian
+components/roadmap/   # kartu node, status, mode, ekspor/impor, dialog ubah status
+lib/ai/               # provider AI (Claude API / Claude Code CLI), error Indonesia, prompt tutor
+components/ui/        # shadcn (disalin dari FixLog)
+lib/roadmap/          # logika murni + test
+server/db/            # koneksi & skema Drizzle
+server/queries/       # query baca (Server Components)
+server/actions/       # Server Actions (mutasi)
+server/roadmap-store.ts  # operasi tulis yang dipakai actions & script
+server/chat-service.ts   # aturan chat: node terkunci, mulai belajar, riwayat, catat pemakaian
+scripts/              # seed, impor CLI
+data/contoh/          # roadmap contoh
+```
