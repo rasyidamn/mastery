@@ -181,6 +181,9 @@ export const chatSessions = pgTable(
     kind: chatKindEnum("kind").notNull().default("tutor"),
     nodeId: uuid("node_id").references(() => nodes.id, { onDelete: "cascade" }),
     title: text("title").notNull().default("Sesi baru"),
+    /** Ringkasan pesan lama untuk AI (chat panjang); pesan sampai summaryUntil sudah tercakup. */
+    summary: text("summary"),
+    summaryUntil: timestamp("summary_until", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [

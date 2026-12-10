@@ -3,7 +3,8 @@
 Aplikasi web pribadi untuk belajar mandiri berbasis roadmap bersama AI tutor. Konsep dan aturannya ada di
 [SPEC.md](SPEC.md). Stack dan pola kodenya mengikuti [FixLog](https://github.com/rasyidamn/fix-log).
 
-**Status:** tahap 5 (editor roadmap & halaman pelengkap). Siap-harian (sesi panjang, backup, VPS) menyusul di tahap 6.
+**Status:** tahap 6 (siap pakai harian: chat panjang, cadangan, deploy VPS). Mengulang materi menyusul di tahap 7.
+Cara memasang di VPS, cadangan, dan pemulihan: lihat [DEPLOY.md](DEPLOY.md).
 
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL 17 · Drizzle ORM ·
 Tailwind CSS v4 + shadcn/ui · Claude API (`@anthropic-ai/sdk`) · Vitest · pnpm
@@ -42,6 +43,8 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
 | `pnpm db:migrate` | Terapkan migrasi |
 | `pnpm db:seed` | Isi roadmap contoh |
 | `pnpm roadmap:import <berkas.json>` | Impor roadmap dari terminal |
+| `./scripts/backup.sh` / `./scripts/restore.sh <berkas>` | Cadangkan / pulihkan database |
+| `docker compose -f docker-compose.prod.yml up -d --build` | Produksi di VPS (lihat DEPLOY.md) |
 
 ## Aturan yang sudah berjalan
 
@@ -92,6 +95,12 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
   - node/capaian yang dihapus ikut menghapus sesi, uji, dan catatannya;
   - capaian *Lulus* yang pernyataan, Bloom, atau kriterianya diubah kembali *Belum*;
   - status node yang capaiannya berubah dihitung ulang (node *Belum mulai* tetap) dan dicatat di riwayat status.
+- **Chat panjang (tahap 6):** bila riwayat yang belum diringkas melebihi ±80 ribu karakter, pesan lama
+  diringkas AI (`lib/chat-compaction.ts`, `server/chat-memory.ts`) dan disimpan di sesi. AI menerima ringkasan
+  + ±30 ribu karakter pesan terbaru utuh; tampilan chat tetap memuat semua pesan. Perbarui catatan dan pembuat
+  roadmap juga memakai ringkasan ini. Bila peringkasan gagal, seluruh riwayat dikirim seperti biasa.
+- **Cadangan (tahap 6):** `./scripts/backup.sh` (pg_dump + rotasi 14, opsional salin lewat rclone) dan
+  `./scripts/restore.sh <berkas>`. Lihat DEPLOY.md untuk cron.
 - **Catatan** (`/catatan`): indeks catatan semua node per roadmap & fase, dengan jumlah kesalahan aktif.
 - **Riwayat uji** (`/bukti`): semua uji akhir yang sudah dinilai, menuju halaman bukti `/uji/[id]`.
 - **Pemakaian** (`/pemakaian`): biaya per hari (30 hari), per bulan, per kegunaan, dan per model. Biaya =

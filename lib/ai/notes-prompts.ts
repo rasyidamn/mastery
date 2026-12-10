@@ -64,9 +64,17 @@ export function notesWriterPrompt(input: {
 }
 
 /** Riwayat chat sebagai teks untuk penulis catatan. Bagian awal dipotong bila terlalu panjang. */
-export function transcriptText(messages: { role: "user" | "assistant"; content: string }[], maxChars = 80_000): string {
+export function transcriptText(
+  messages: { role: "user" | "assistant"; content: string }[],
+  maxChars = 80_000,
+  summary?: string | null,
+): string {
   const parts = messages.map((m) => `${m.role === "user" ? "PELAJAR" : "TUTOR"}:\n${m.content}`);
   let text = parts.join("\n\n---\n\n");
-  if (text.length > maxChars) text = `[…bagian awal percakapan dipotong…]\n\n${text.slice(-maxChars)}`;
+  if (text.length > maxChars) {
+    // Percakapan panjang: bagian awal diwakili ringkasan sesi (bila ada).
+    const head = summary ? `[Ringkasan bagian awal percakapan]\n${summary}` : "[…bagian awal percakapan dipotong…]";
+    text = `${head}\n\n---\n\n[…]\n\n${text.slice(-maxChars)}`;
+  }
   return text;
 }

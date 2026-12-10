@@ -63,7 +63,7 @@ export async function updateNotesFromSession(sessionId: string): Promise<NotesRe
               edited: s.editedByUser,
             })),
             activeMistakes: activeMistakes.map((m) => ({ id: m.id, outcome: m.number, description: m.description })),
-            transcript: transcriptText(history),
+            transcript: transcriptText(history, 80_000, session.summary),
           }),
         },
       ],

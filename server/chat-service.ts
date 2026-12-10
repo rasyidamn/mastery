@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, lte } from "drizzle-orm";
+import { and, asc, count, eq, gt, lte } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ChatMessage } from "@/lib/ai";
@@ -115,9 +115,9 @@ export async function markNodeStarted(nodeId: string): Promise<boolean> {
 }
 
 /** Riwayat sesi untuk dikirim ke AI, termasuk gambar (hanya yang terbaru, lihat MAX_HISTORY_IMAGES). */
-export async function loadHistory(sessionId: string): Promise<ChatMessage[]> {
+export async function loadHistory(sessionId: string, after?: Date | null): Promise<ChatMessage[]> {
   const rows = await db.query.messages.findMany({
-    where: eq(messages.sessionId, sessionId),
+    where: after ? and(eq(messages.sessionId, sessionId), gt(messages.createdAt, after)) : eq(messages.sessionId, sessionId),
     orderBy: [asc(messages.createdAt)],
     with: {
       attachments: {

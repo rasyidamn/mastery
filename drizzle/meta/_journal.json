@@ -29,6 +29,13 @@
       "when": 1796909319106,
       "tag": "0003_perancang",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796911960695,
+      "tag": "0004_ringkasan_sesi",
+      "breakpoints": true
     }
   ]
 }

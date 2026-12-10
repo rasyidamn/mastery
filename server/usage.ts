@@ -5,6 +5,7 @@ import { db, schema } from "@/server/db";
 
 export type UsagePurpose =
   | "tutor"
+  | "ringkasan"
   | "uji_soal"
   | "uji_petunjuk"
   | "uji_nilai"

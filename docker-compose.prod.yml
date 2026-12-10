@@ -1,0 +1,35 @@
+# Produksi di VPS (lihat DEPLOY.md). Jalankan: docker compose -f docker-compose.prod.yml up -d --build
+# Aplikasi hanya mendengar di 127.0.0.1:3001; akses dari luar lewat `tailscale serve` (SPEC §12).
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mastery
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+      POSTGRES_DB: mastery
+    volumes:
+      - mastery-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mastery -d mastery"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: mastery-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://mastery:${POSTGRES_PASSWORD}@db:5432/mastery
+    ports:
+      - "127.0.0.1:3001:3000"
+    # Beri waktu jawaban AI yang sedang mengalir untuk selesai saat container dihentikan.
+    stop_grace_period: 30s
+
+volumes:
+  mastery-pgdata:

@@ -26,6 +26,7 @@ const empty = (): UsageBucket => ({ calls: 0, inputTokens: 0, outputTokens: 0, c
 export const PURPOSE_LABELS: Record<string, string> = {
   tutor: "Chat tutor",
   catatan: "Perbarui catatan",
+  ringkasan: "Ringkasan chat panjang",
   uji_soal: "Uji akhir: susun soal",
   uji_petunjuk: "Uji akhir: petunjuk",
   uji_nilai: "Uji akhir: penilaian",

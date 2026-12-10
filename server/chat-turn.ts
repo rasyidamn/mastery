@@ -8,7 +8,9 @@ import { AIError, getAI, logAIError, type AIProvider, type AIUsage } from "@/lib
 import { MAX_IMAGE_BYTES, MAX_IMAGES_PER_MESSAGE } from "@/lib/attachments";
 import type { ChatStreamEvent } from "@/lib/chat-stream";
 import { activeStreams } from "@/server/active-streams";
-import { contentSchema, idSchema, imagesSchema, loadHistory, type UploadedImage } from "@/server/chat-service";
+import { summaryContextBlock } from "@/lib/ai/summary-prompts";
+import { loadAIContext } from "@/server/chat-memory";
+import { contentSchema, idSchema, imagesSchema, type UploadedImage } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
 import { toMessageDTO } from "@/server/queries/sessions";
 import { recordUsage, type UsagePurpose } from "@/server/usage";
@@ -162,7 +164,11 @@ export function streamReply(opts: {
       let text = "";
       try {
         pre.forEach(send);
-        const [history, system] = await Promise.all([loadHistory(sessionId), opts.system()]);
+        const [{ history, summary }, baseSystem] = await Promise.all([
+          loadAIContext(sessionId, { nodeId, signal: abort.signal }),
+          opts.system(),
+        ]);
+        const system = summary ? `${baseSystem}\n\n${summaryContextBlock(summary)}` : baseSystem;
         ai = getAI();
         send({ type: "start", provider: ai.name, model: ai.model });
         for await (const delta of ai.chatStream(history, system, {

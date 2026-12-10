@@ -93,12 +93,13 @@ async function loadPlanner(sessionId: string) {
 }
 
 async function transcriptOf(sessionId: string) {
+  const [session] = await db.select({ summary: chatSessions.summary }).from(chatSessions).where(eq(chatSessions.id, sessionId));
   const rows = await db
     .select({ role: messages.role, content: messages.content })
     .from(messages)
     .where(eq(messages.sessionId, sessionId))
     .orderBy(asc(messages.createdAt));
-  return { hasReply: rows.some((m) => m.role === "assistant"), text: transcriptText(rows, 60_000) };
+  return { hasReply: rows.some((m) => m.role === "assistant"), text: transcriptText(rows, 60_000, session?.summary) };
 }
 
 /** Panggil AI dan catat pemakaiannya. */

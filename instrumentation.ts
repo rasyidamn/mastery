@@ -6,6 +6,18 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  // Produksi (Docker): terapkan migrasi database sebelum menerima permintaan.
+  if (process.env.MIGRATE_ON_START === "1" && process.env.DATABASE_URL) {
+    const { runMigrations } = await import("./server/migrate");
+    try {
+      const applied = await runMigrations(process.env.DATABASE_URL);
+      console.log(`[Mastery] Migrasi database selesai (${applied}).`);
+    } catch (err) {
+      console.error("[Mastery] Migrasi database gagal; server dihentikan.", err);
+      process.exit(1);
+    }
+  }
+
   const { readAIConfig, PROVIDER_LABELS } = await import("./lib/ai/config");
   const problems: string[] = [];
 
