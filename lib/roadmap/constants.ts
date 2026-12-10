@@ -60,5 +60,5 @@ export type TestState = (typeof TEST_STATES)[number];
 /** Kesalahan yang pernah dibuat (SPEC §8–9). */
 export const MISTAKE_STATUSES = ["aktif", "teratasi"] as const;
 export type MistakeStatus = (typeof MISTAKE_STATUSES)[number];
-export const MISTAKE_SOURCES = ["sesi", "uji"] as const;
+export const MISTAKE_SOURCES = ["sesi", "uji", "review"] as const;
 export type MistakeSource = (typeof MISTAKE_SOURCES)[number];

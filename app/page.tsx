@@ -1,4 +1,4 @@
-import { ArrowRight, FileUp, Map as MapIcon, MessageSquare, Sparkles } from "lucide-react";
+import { ArrowRight, FileUp, Map as MapIcon, MessageSquare, RotateCcw, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { MODE_LABELS } from "@/lib/roadmap/constants";
 import { listRoadmaps } from "@/server/queries/roadmaps";
 import { listOpenDrafts } from "@/server/queries/planner";
+import { countReviewDue } from "@/server/queries/review";
 import { getLatestSession } from "@/server/queries/sessions";
 import { formatDateTime } from "@/lib/format";
 
@@ -16,6 +17,8 @@ export const metadata: Metadata = { title: "Beranda" };
 const DRAFT_STAGE_LABELS = { wawancara: "Wawancara", kerangka: "Kerangka siap", tinjau: "Menunggu ditinjau", aktif: "Aktif" } as const;
 
 export default async function HomePage() {
+  // Jadwal review diterapkan dulu (di dalam countReviewDue) supaya status roadmap di bawah sudah terkini.
+  const reviewDue = await countReviewDue();
   const [roadmaps, latest, drafts] = await Promise.all([listRoadmaps(), getLatestSession(), listOpenDrafts()]);
 
   return (
@@ -40,6 +43,22 @@ export default async function HomePage() {
           </div>
         }
       />
+
+      {reviewDue ? (
+        <Link
+          href="/review"
+          className="flex items-center gap-4 rounded-2xl border border-orange-500/30 bg-orange-500/5 p-4 transition-colors hover:bg-orange-500/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-orange-500/15 text-orange-700 dark:text-orange-300">
+            <RotateCcw className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">Review hari ini</span>
+            <span className="block truncate text-sm text-muted-foreground">{reviewDue} node perlu diulang</span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
+      ) : null}
 
       {latest ? (
         <Link

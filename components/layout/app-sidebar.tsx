@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartColumn, ClipboardCheck, FileUp, GraduationCap, House, NotebookText, Sparkles } from "lucide-react";
+import { ChartColumn, ClipboardCheck, FileUp, GraduationCap, House, NotebookText, RotateCcw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
@@ -23,6 +23,7 @@ import {
 
 const NAV_ITEMS = [
   { href: "/", label: "Beranda", icon: House, exact: true },
+  { href: "/review", label: "Review", icon: RotateCcw, exact: true },
   { href: "/catatan", label: "Catatan", icon: NotebookText, exact: true },
   { href: "/bukti", label: "Riwayat uji", icon: ClipboardCheck, exact: true },
   { href: "/pemakaian", label: "Pemakaian", icon: ChartColumn, exact: true },

@@ -3,7 +3,7 @@
 Aplikasi web pribadi untuk belajar mandiri berbasis roadmap bersama AI tutor. Konsep dan aturannya ada di
 [SPEC.md](SPEC.md). Stack dan pola kodenya mengikuti [FixLog](https://github.com/rasyidamn/fix-log).
 
-**Status:** tahap 6 (siap pakai harian: chat panjang, cadangan, deploy VPS). Mengulang materi menyusul di tahap 7.
+**Status:** semua tahap SPEC §13 (1–7) selesai.
 Cara memasang di VPS, cadangan, dan pemulihan: lihat [DEPLOY.md](DEPLOY.md).
 
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL 17 · Drizzle ORM ·
@@ -101,6 +101,15 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
   roadmap juga memakai ringkasan ini. Bila peringkasan gagal, seluruh riwayat dikirim seperti biasa.
 - **Cadangan (tahap 6):** `./scripts/backup.sh` (pg_dump + rotasi 14, opsional salin lewat rclone) dan
   `./scripts/restore.sh <berkas>`. Lihat DEPLOY.md untuk cron.
+- **Mengulang materi (tahap 7, `/review`):** node yang menjadi *Dikuasai* dijadwalkan review 14 hari kemudian
+  (`lib/roadmap/review-rules.ts`). Saat jatuh tempo node menjadi *Perlu diulang* (dicek tiap jam dan saat beranda/
+  review dibuka) dan muncul di **Review hari ini**: satu pertanyaan terbuka singkat per node, dari capaian yang
+  paling lama tidak dicek, dinilai penilai terpisah.
+  - Lulus → kembali *Dikuasai*, jarak review berlipat (14 → 28 → 56 … maks. 180 hari).
+  - Salah atau *Saya lupa* → tetap *Perlu diulang*, kesalahan dicatat, jadwal mulai lagi dari 14 hari;
+    pertanyaan baru besok (satu review per node per hari).
+  - Node *Perlu diulang* yang punya capaian belum lulus diarahkan ke uji akhir, bukan review.
+  - Gagal uji akhir pada node dikuasai juga membuatnya *Perlu diulang* (aturan tahap 3).
 - **Catatan** (`/catatan`): indeks catatan semua node per roadmap & fase, dengan jumlah kesalahan aktif.
 - **Riwayat uji** (`/bukti`): semua uji akhir yang sudah dinilai, menuju halaman bukti `/uji/[id]`.
 - **Pemakaian** (`/pemakaian`): biaya per hari (30 hari), per bulan, per kegunaan, dan per model. Biaya =
@@ -108,7 +117,7 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
   (perbarui tabel itu bila tarif berubah; model tak dikenal ditampilkan "tanpa tarif").
 
 Logika murni ada di `lib/roadmap/` (`locks.ts`, `graph.ts`, `format.ts`, `progress.ts`, `test-rules.ts`,
-`outline.ts`, `editable.ts`) dan `lib/ai/pricing.ts`, diuji di `*.test.ts`.
+`outline.ts`, `editable.ts`, `review-rules.ts`), `lib/chat-compaction.ts`, dan `lib/ai/pricing.ts`, diuji di `*.test.ts`.
 
 ## Format berkas roadmap
 
@@ -158,13 +167,14 @@ Kesalahan struktur dasar dilaporkan dulu; key ganda, prasyarat, dan siklus dicek
 ```
 app/                  # halaman: beranda, roadmap/[id], roadmap/impor, node/[id], node/[id]/belajar, sesi/[id],
                       #          node/[id]/uji, uji/[id], roadmap/baru, perancang/[id], perancang/[id]/tinjau,
-                      #          roadmap/[id]/edit, catatan, bukti, pemakaian
+                      #          roadmap/[id]/edit, catatan, bukti, pemakaian, review
 app/api/sesi/stream/  # streaming jawaban tutor (NDJSON)
 app/api/perancang/stream/  # streaming wawancara pembuat roadmap
 components/chat/      # tampilan chat (porting FixLog) + header sesi & panel capaian
 components/test/      # form uji akhir
 components/planner/   # panel kerangka, tombol langkah pembuat roadmap
 components/usage/     # grafik biaya harian
+components/review/    # kartu pertanyaan review, tombol siapkan pertanyaan
 components/notes/     # editor catatan, tombol perbarui catatan
 components/roadmap/   # kartu node, status, mode, ekspor/impor, dialog ubah status, editor roadmap
 lib/ai/               # provider AI (Claude API / Claude Code CLI), error Indonesia, prompt tutor
@@ -181,6 +191,9 @@ server/chat-turn.ts      # bagian bersama route streaming chat (giliran user, st
 server/planner-service.ts  # pembuat roadmap: kerangka, perincian, simpan draf, aktifkan
 server/usage.ts          # pencatatan pemakaian AI per kegunaan (tutor, uji_*, catatan, perancang_*)
 server/roadmap-edit.ts   # terapkan editan roadmap aktif (pertahankan progres, hitung ulang status)
+server/chat-memory.ts    # ringkasan bergulir untuk chat panjang
+server/review-service.ts # review: susun pertanyaan, nilai jawaban, jadwal
+server/review-schedule.ts  # node jatuh tempo → Perlu diulang (dipakai timer & halaman)
 scripts/              # seed, impor CLI
 data/contoh/          # roadmap contoh
 ```

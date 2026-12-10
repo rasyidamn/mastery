@@ -27,6 +27,8 @@ export const PURPOSE_LABELS: Record<string, string> = {
   tutor: "Chat tutor",
   catatan: "Perbarui catatan",
   ringkasan: "Ringkasan chat panjang",
+  review_soal: "Review: susun pertanyaan",
+  review_nilai: "Review: penilaian",
   uji_soal: "Uji akhir: susun soal",
   uji_petunjuk: "Uji akhir: petunjuk",
   uji_nilai: "Uji akhir: penilaian",

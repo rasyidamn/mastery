@@ -21,7 +21,7 @@ import { StatusDialog } from "@/components/roadmap/status-dialog";
 import { LockedBadge, StatusBadge } from "@/components/roadmap/status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { BLOOM_LABELS, NODE_STATUS_LABELS, OUTCOME_STATUS_LABELS } from "@/lib/roadmap/constants";
 import { formatEstimate } from "@/lib/roadmap/display";
 import { sectionTitle } from "@/lib/notes-format";
@@ -107,6 +107,14 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
           {node.access.locked ? <LockedBadge /> : null}
           <StatusBadge status={node.status} />
           {node.statusSource === "manual" ? <span className="text-xs">(diubah manual)</span> : null}
+          {node.status === "dikuasai" && node.reviewDueAt ? (
+            <span className="text-xs">Review berikutnya {formatDate(node.reviewDueAt)}</span>
+          ) : null}
+          {node.status === "perlu_diulang" ? (
+            <Link href="/review" className="text-xs text-orange-700 underline-offset-2 hover:underline dark:text-orange-400">
+              Ada di daftar review
+            </Link>
+          ) : null}
           <span className="tabular-nums">
             {node.outcomeProgress.done}/{node.outcomeProgress.total} capaian lulus
           </span>
@@ -289,7 +297,7 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
                       <span>{m.correction}</span>
                     </p>
                     <p className="pl-6 text-xs text-muted-foreground">
-                      Aktif · dari {m.source === "uji" ? "uji akhir" : "sesi belajar"} · {formatDateTime(m.createdAt)}
+                      Aktif · dari {m.source === "uji" ? "uji akhir" : m.source === "review" ? "review" : "sesi belajar"} · {formatDateTime(m.createdAt)}
                     </p>
                   </li>
                 ))}

@@ -8,6 +8,7 @@ import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import type { NodeStatus } from "../lib/roadmap/constants";
 import type { RoadmapFile } from "../lib/roadmap/format";
+import { reviewFieldsForTransition } from "../lib/roadmap/review-rules";
 import * as schema from "./db/schema";
 
 export type DB = PostgresJsDatabase<typeof schema>;
@@ -81,14 +82,17 @@ export async function changeNodeStatusManual(
 
   return db.transaction(async (tx) => {
     const [node] = await tx
-      .select({ status: schema.nodes.status, roadmapId: schema.nodes.roadmapId })
+      .select({ status: schema.nodes.status, roadmapId: schema.nodes.roadmapId, reviewIntervalDays: schema.nodes.reviewIntervalDays })
       .from(schema.nodes)
       .where(eq(schema.nodes.id, nodeId))
       .for("update");
     if (!node) return { ok: false, error: "Node tidak ditemukan." };
     if (node.status === to) return { ok: false, error: "Status node sudah seperti itu." };
 
-    await tx.update(schema.nodes).set({ status: to, statusSource: "manual" }).where(eq(schema.nodes.id, nodeId));
+    await tx
+      .update(schema.nodes)
+      .set({ status: to, statusSource: "manual", ...reviewFieldsForTransition(node.status, to, node.reviewIntervalDays, new Date()) })
+      .where(eq(schema.nodes.id, nodeId));
     await tx.insert(schema.nodeStatusChanges).values({ nodeId, fromStatus: node.status, toStatus: to, source: "manual", reason: why });
     return { ok: true, roadmapId: node.roadmapId };
   });

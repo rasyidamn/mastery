@@ -1,10 +1,11 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { outcomeContentChanged } from "@/lib/roadmap/editable";
 import { parseRoadmapFile } from "@/lib/roadmap/format";
+import { reviewFieldsForTransition } from "@/lib/roadmap/review-rules";
 import { nodeStatusAfterEdit } from "@/lib/roadmap/test-rules";
 import { db, schema } from "@/server/db";
 
@@ -167,12 +168,16 @@ export async function applyRoadmapEdit(roadmapId: string, input: unknown): Promi
     // Status node yang capaiannya berubah dihitung ulang (hasil terbaru yang berlaku).
     let statusChanges = 0;
     for (const nodeId of touched) {
-      const current = oldNodeById.get(nodeId)!.status;
+      const old = oldNodeById.get(nodeId)!;
+      const current = old.status;
       const now = await tx.select({ status: outcomes.status }).from(outcomes).where(eq(outcomes.nodeId, nodeId));
       const next = nodeStatusAfterEdit(current, now);
       if (next === current) continue;
       statusChanges++;
-      await tx.update(nodes).set({ status: next, statusSource: "otomatis" }).where(and(eq(nodes.id, nodeId)));
+      await tx
+        .update(nodes)
+        .set({ status: next, statusSource: "otomatis", ...reviewFieldsForTransition(current, next, old.reviewIntervalDays, new Date()) })
+        .where(eq(nodes.id, nodeId));
       await tx.insert(nodeStatusChanges).values({
         nodeId,
         fromStatus: current,

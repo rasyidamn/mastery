@@ -14,6 +14,7 @@ import {
   examWriterPrompt,
   type ExamOutcome,
 } from "@/lib/ai/exam-prompts";
+import { reviewFieldsForTransition } from "@/lib/roadmap/review-rules";
 import { applyResults, decidePass, nodeStatusAfterTest, outcomesToTest } from "@/lib/roadmap/test-rules";
 import { getTutorTarget, idSchema } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
@@ -314,13 +315,20 @@ export async function submitTest(
         decisions.map((d) => ({ outcomeId: d.item.outcomeId, passed: d.passed })),
       );
       const [node] = await tx
-        .select({ status: nodes.status })
+        .select({ status: nodes.status, reviewIntervalDays: nodes.reviewIntervalDays })
         .from(nodes)
         .where(eq(nodes.id, attempt.nodeId))
         .for("update");
       const next = nodeStatusAfterTest(node.status, after);
       const passedCount = after.filter((o) => o.status === "lulus").length;
-      await tx.update(nodes).set({ status: next, statusSource: "otomatis" }).where(eq(nodes.id, attempt.nodeId));
+      await tx
+        .update(nodes)
+        .set({
+          status: next,
+          statusSource: "otomatis",
+          ...reviewFieldsForTransition(node.status, next, node.reviewIntervalDays, new Date()),
+        })
+        .where(eq(nodes.id, attempt.nodeId));
       if (next !== node.status) {
         await tx.insert(schema.nodeStatusChanges).values({
           nodeId: attempt.nodeId,

@@ -106,10 +106,14 @@ export const nodes = pgTable(
     status: nodeStatusEnum("status").notNull().default("belum_mulai"),
     /** Asal status saat ini: hasil uji (otomatis) atau diubah pelajar (manual). */
     statusSource: statusSourceEnum("status_source").notNull().default("otomatis"),
+    /** Jadwal mengulang (SPEC §10): jarak review berikutnya (hari) dan kapan jatuh tempo. */
+    reviewIntervalDays: integer("review_interval_days"),
+    reviewDueAt: timestamp("review_due_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
     index("nodes_phase_idx").on(t.phaseId, t.position),
+    index("nodes_review_due_idx").on(t.status, t.reviewDueAt),
     uniqueIndex("nodes_roadmap_key_idx").on(t.roadmapId, t.key),
   ],
 );
@@ -314,6 +318,27 @@ export const noteSections = pgTable(
   (t) => [unique("note_sections_node_outcome_uq").on(t.nodeId, t.outcomeId).nullsNotDistinct()],
 );
 
+/** Pertanyaan review singkat untuk node yang perlu diulang (SPEC §10). */
+export const reviewItems = pgTable(
+  "review_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    outcomeId: uuid("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    passed: boolean("passed"),
+    feedback: text("feedback"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+  },
+  (t) => [index("review_items_node_idx").on(t.nodeId, t.createdAt)],
+);
+
 /** Kesalahan yang pernah dibuat pelajar (SPEC §8–9). */
 export const mistakes = pgTable(
   "mistakes",
@@ -329,6 +354,7 @@ export const mistakes = pgTable(
     source: mistakeSourceEnum("source").notNull(),
     sessionId: uuid("session_id").references(() => chatSessions.id, { onDelete: "set null" }),
     testItemId: uuid("test_item_id").references(() => testItems.id, { onDelete: "set null" }),
+    reviewItemId: uuid("review_item_id").references(() => reviewItems.id, { onDelete: "set null" }),
     /** Bukti kesalahan teratasi (dijawab benar tanpa petunjuk). */
     resolvedEvidence: text("resolved_evidence"),
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
@@ -421,6 +447,11 @@ export const outcomesRelations = relations(outcomes, ({ one }) => ({
   node: one(nodes, { fields: [outcomes.nodeId], references: [nodes.id] }),
 }));
 
+export const reviewItemsRelations = relations(reviewItems, ({ one }) => ({
+  node: one(nodes, { fields: [reviewItems.nodeId], references: [nodes.id] }),
+  outcome: one(outcomes, { fields: [reviewItems.outcomeId], references: [outcomes.id] }),
+}));
+
 export const nodeStatusChangesRelations = relations(nodeStatusChanges, ({ one }) => ({
   node: one(nodes, { fields: [nodeStatusChanges.nodeId], references: [nodes.id] }),
 }));
@@ -438,3 +469,4 @@ export type TestItem = typeof testItems.$inferSelect;
 export type NoteSection = typeof noteSections.$inferSelect;
 export type Mistake = typeof mistakes.$inferSelect;
 export type RoadmapDraft = typeof roadmapDrafts.$inferSelect;
+export type ReviewItem = typeof reviewItems.$inferSelect;

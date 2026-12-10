@@ -67,6 +67,8 @@ export type NodeView = {
   estimateMinutes: number | null;
   status: NodeStatus;
   statusSource: StatusSource;
+  /** Jadwal review berikutnya (hanya bermakna untuk node Dikuasai). */
+  reviewDueAt: Date | null;
   prerequisiteIds: string[];
   outcomes: OutcomeView[];
   outcomeProgress: Progress;
@@ -137,6 +139,7 @@ export async function loadRoadmap(id: string): Promise<RoadmapDetail | null> {
       estimateMinutes: n.estimateMinutes,
       status: n.status,
       statusSource: n.statusSource,
+      reviewDueAt: n.reviewDueAt,
       prerequisiteIds: edges.filter((e) => e.nodeId === n.id).map((e) => e.prerequisiteId),
       outcomes: own,
       outcomeProgress: outcomeProgress(own),
