@@ -138,6 +138,7 @@ export async function generateOutline(sessionId: string): Promise<PlannerResult<
     const r = await callAI("perancang_kerangka", sessionId, (ai, onUsage) =>
       ai.chatJSON([{ role: "user", content: outlinePrompt(transcript.text, current, problems) }], OUTLINE_SYSTEM, outlineSchema, {
         onUsage,
+        conversationId: sessionId,
       }),
     );
     if (!r.ok) return fail(r.error);
@@ -163,6 +164,7 @@ async function detailPhase(sessionId: string, outline: Outline, phaseIndex: numb
     const r = await callAI("perancang_rincian", sessionId, (ai, onUsage) =>
       ai.chatJSON([{ role: "user", content: detailPrompt({ outline, phaseIndex, transcript, problems }) }], DETAIL_SYSTEM, phaseDetailSchema, {
         onUsage,
+        conversationId: sessionId,
       }),
     );
     if (!r.ok) return r;

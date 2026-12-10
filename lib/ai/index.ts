@@ -2,6 +2,7 @@ import "server-only";
 
 import { readAIConfig, type AIConfig, type ProviderName } from "./config";
 import { AIError } from "./errors";
+import { AISDKProvider } from "./providers/ai-sdk";
 import { AnthropicProvider } from "./providers/anthropic";
 import { ClaudeCliProvider } from "./providers/claude-cli";
 import type { AIProvider } from "./types";
@@ -12,7 +13,14 @@ export { AIError, logAIError, toAIError } from "./errors";
 let cached: { key: string; provider: AIProvider } | null = null;
 
 function createProvider(config: AIConfig): AIProvider {
-  return config.provider === "claude-cli" ? new ClaudeCliProvider(config) : new AnthropicProvider(config);
+  switch (config.provider) {
+    case "claude-cli":
+      return new ClaudeCliProvider(config);
+    case "anthropic":
+      return new AnthropicProvider(config);
+    default:
+      return new AISDKProvider(config);
+  }
 }
 
 /**

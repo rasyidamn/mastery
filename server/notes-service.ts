@@ -69,7 +69,7 @@ export async function updateNotesFromSession(sessionId: string): Promise<NotesRe
       ],
       NOTES_WRITER_SYSTEM,
       notesUpdateSchema,
-      { onUsage: (u) => (usage = u) },
+      { onUsage: (u) => (usage = u), conversationId: sessionId },
     );
     if (usage) await recordUsage(usage, { purpose: "catatan", provider: ai.name, sessionId, nodeId, outcome: "done" });
   } catch (err) {

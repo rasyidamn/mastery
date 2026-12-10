@@ -18,10 +18,10 @@ Isi `.env` di VPS:
 ```bash
 COMPOSE_FILE=docker-compose.prod.yml    # supaya `docker compose` & skrip cadangan memakai berkas produksi
 POSTGRES_PASSWORD=<kata sandi acak, mis. dari `openssl rand -hex 24`>
-AI_PROVIDER=anthropic                   # claude-cli tidak tersedia di dalam container
-AI_MODEL=claude-opus-5-5
+AI_PROVIDER=anthropic                   # atau openai / gemini / azure-openai / openai-compatible
+AI_MODEL=claude-opus-5-5                # claude-cli tidak tersedia di dalam container
 AI_EFFORT=medium
-ANTHROPIC_API_KEY=<API key dari Claude Console>
+ANTHROPIC_API_KEY=<API key dari Claude Console>   # atau variabel provider lain, lihat .env.example
 # DATABASE_URL tidak perlu diisi: diatur oleh docker-compose.prod.yml
 ```
 
@@ -29,7 +29,7 @@ Jalankan:
 
 ```bash
 docker compose up -d --build            # build image, start database & aplikasi (migrasi otomatis saat start)
-docker compose logs -f app              # harus muncul "Migrasi database selesai" dan "AI aktif: Claude API"
+docker compose logs -f app              # harus muncul "Migrasi database selesai" dan "AI aktif: …"
 sudo tailscale serve --bg 3001          # buka https://<nama-vps>.<tailnet>.ts.net di tailnet saja
 ```
 
@@ -83,6 +83,9 @@ satu transaksi.
 
 ## Catatan
 
+- `openai-compatible` ke server model di VPS yang sama (mis. Ollama di host): dari dalam container pakai
+  `http://host.docker.internal:11434/v1` dan tambahkan `extra_hosts: ["host.docker.internal:host-gateway"]`
+  pada service `app`.
 - Jawaban AI dialirkan (streaming). `tailscale serve` meneruskannya langsung; bila memakai nginx, matikan
   buffering (`proxy_buffering off;`). Route chat sudah mengirim `X-Accel-Buffering: no`.
 - Pemakaian & perkiraan biaya bisa dilihat di halaman **Pemakaian**.

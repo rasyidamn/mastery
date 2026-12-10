@@ -18,7 +18,12 @@
     "roadmap:import": "tsx scripts/import-roadmap.ts"
   },
   "dependencies": {
+    "@ai-sdk/azure": "^4.0.141",
+    "@ai-sdk/google": "^4.0.137",
+    "@ai-sdk/openai": "^4.0.133",
+    "@ai-sdk/openai-compatible": "^3.0.103",
     "@anthropic-ai/sdk": "^1.19.0",
+    "ai": "^7.1.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",

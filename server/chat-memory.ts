@@ -74,7 +74,7 @@ async function summarize(
       [{ role: "user", content: sessionSummaryPrompt(previous, transcript) }],
       SESSION_SUMMARY_SYSTEM,
       sessionSummarySchema,
-      { effort: "low", signal: ctx.signal, onUsage: (u) => (usage = u) },
+      { effort: "low", signal: ctx.signal, onUsage: (u) => (usage = u), conversationId: ctx.sessionId },
     );
     if (usage) await recordUsage(usage, { purpose: "ringkasan", provider: ai.name, sessionId: ctx.sessionId, nodeId: ctx.nodeId, outcome: "done" });
     return out.summary.trim() || null;

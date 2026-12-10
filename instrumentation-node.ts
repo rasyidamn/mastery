@@ -29,7 +29,7 @@ export async function registerNode() {
   } else {
     const { config } = ai;
     const model = config.model ?? "model bawaan CLI";
-    const extra = config.provider === "anthropic" ? ` · effort ${config.effort}` : "";
+    const extra = "effort" in config && config.effort ? ` · effort ${config.effort}` : "";
     console.log(`[Mastery] AI aktif: ${PROVIDER_LABELS[config.provider]} (${config.provider}) · ${model}${extra}`);
     if (config.provider === "claude-cli" && process.env.NODE_ENV === "production") {
       console.warn("[Mastery] Peringatan: claude-cli hanya untuk testing lokal, bukan untuk produksi.");

@@ -7,7 +7,7 @@ Aplikasi web pribadi untuk belajar mandiri berbasis roadmap bersama AI tutor. Ko
 Cara memasang di VPS, cadangan, dan pemulihan: lihat [DEPLOY.md](DEPLOY.md).
 
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL 17 · Drizzle ORM ·
-Tailwind CSS v4 + shadcn/ui · Claude API (`@anthropic-ai/sdk`) · Vitest · pnpm
+Tailwind CSS v4 + shadcn/ui · AI multi-provider (Claude API lewat `@anthropic-ai/sdk`; OpenAI, Gemini, Azure, OpenAI-compatible lewat Vercel AI SDK) · Vitest · pnpm
 
 ## Menjalankan
 
@@ -27,6 +27,15 @@ Isi bagian AI di `.env`:
 - `AI_PROVIDER=anthropic` untuk pemakaian harian. Kredensial: jalankan `ant auth login` di server, atau isi
   `ANTHROPIC_API_KEY`. Model bawaan `claude-opus-5-5`, effort `medium` (`AI_EFFORT`).
 - `AI_PROVIDER=claude-cli` untuk testing lokal memakai Claude Code yang sudah login (memakai kuota akun Claude Code).
+- Provider lain (pola FixLog, lewat Vercel AI SDK): `openai`, `gemini`, `azure-openai`, dan `openai-compatible`
+  untuk endpoint apa pun yang meniru API OpenAI (Ollama, LM Studio, vLLM, OpenRouter, OpenCode Go, …). Isi
+  `AI_MODEL` dan variabel provider tersebut (lihat `.env.example`); aplikasi menyebut variabel yang kurang saat start.
+  - `AI_EFFORT` dikirim sebagai pengaturan reasoning hanya bila diisi; kosongkan untuk model yang tidak mendukungnya.
+  - Endpoint yang tidak mendukung structured output otomatis jatuh ke parse JSON dari teks.
+  - Halaman Pemakaian hanya punya tarif model Claude (`lib/ai/pricing.ts`); model lain tercatat tokennya
+    dan tampil "tanpa tarif" sampai tarifnya ditambahkan di tabel itu.
+  - Prompt dan ketatnya penilai uji akhir disusun & diuji dengan Claude. Bila memakai model lain, coba dulu beberapa
+    uji akhir dan review untuk memastikan penilaiannya tetap ketat.
 
 Port dipilih supaya tidak bentrok dengan FixLog (PostgreSQL 5433, app 3000). Dev server bisa dibuka dari
 perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.

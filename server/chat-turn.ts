@@ -174,6 +174,7 @@ export function streamReply(opts: {
         for await (const delta of ai.chatStream(history, system, {
           signal: abort.signal,
           onUsage: (u) => (usage = u),
+          conversationId: sessionId,
         })) {
           text += delta;
           send({ type: "delta", text: delta });

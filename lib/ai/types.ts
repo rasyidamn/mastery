@@ -31,6 +31,11 @@ export type AIUsage = {
 
 export type StreamOptions = {
   signal?: AbortSignal;
+  /**
+   * ID percakapan yang stabil (mis. id sesi chat). Dipakai provider yang memintanya, seperti header
+   * x-opencode-session di OpenCode Go. Kosong = panggilan ini dianggap satu percakapan tersendiri.
+   */
+  conversationId?: string;
   /** Dipanggil sekali di akhir (juga saat dihentikan/gagal) bila ada data pemakaian. */
   onUsage?: (usage: AIUsage) => void;
 };
