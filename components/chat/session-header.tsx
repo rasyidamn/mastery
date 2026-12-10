@@ -2,6 +2,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 
 import { OutcomesSheet, type OutcomeItem } from "@/components/chat/outcomes-sheet";
+import { UpdateNotesButton } from "@/components/notes/update-notes-button";
 import { StatusBadge } from "@/components/roadmap/status";
 import type { NodeStatus } from "@/lib/roadmap/constants";
 
@@ -10,7 +11,12 @@ export function SessionHeader({
   node,
   title,
   outcomes,
+  sessionId,
+  hasReply = false,
 }: {
+  /** Sesi tersimpan (tombol Perbarui catatan hanya untuk sesi yang sudah ada). */
+  sessionId?: string;
+  hasReply?: boolean;
   node: { id: string; title: string; status: NodeStatus };
   title: string;
   outcomes: OutcomeItem[];
@@ -36,6 +42,7 @@ export function SessionHeader({
         <span className="hidden sm:inline-flex">
           <StatusBadge status={node.status} />
         </span>
+        {sessionId ? <UpdateNotesButton sessionId={sessionId} disabled={!hasReply} /> : null}
         <OutcomesSheet nodeTitle={node.title} outcomes={outcomes} />
       </div>
     </div>

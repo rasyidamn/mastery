@@ -3,7 +3,9 @@ import "server-only";
 import { and, asc, count, eq, lte } from "drizzle-orm";
 import { z } from "zod";
 
-import type { AIUsage, ChatMessage } from "@/lib/ai";
+import type { ChatMessage } from "@/lib/ai";
+import type { TutorMemory } from "@/lib/ai/prompts";
+import { notesToText, sectionTitle } from "@/lib/notes-format";
 import {
   detectImageType,
   isImageMediaType,
@@ -13,6 +15,7 @@ import {
   type ImageMediaType,
 } from "@/lib/attachments";
 import { db, schema } from "@/server/db";
+import { loadNotesForNodes, loadNodeMemory } from "@/server/memory";
 import { loadRoadmap, type NodeView, type RoadmapDetail } from "@/server/queries/roadmaps";
 
 const { chatSessions, messages, nodes } = schema;
@@ -140,26 +143,40 @@ export async function loadHistory(sessionId: string): Promise<ChatMessage[]> {
   return history.reverse();
 }
 
-/** Catat pemakaian token satu jawaban AI. Gagal mencatat tidak boleh menggagalkan chat. */
-export async function recordUsage(
-  usage: AIUsage,
-  ctx: { provider: string; sessionId: string; nodeId: string; outcome: "done" | "stopped" | "error" },
-) {
-  try {
-    await db.insert(schema.aiUsage).values({
-      purpose: "tutor",
-      provider: ctx.provider,
-      model: usage.model,
-      sessionId: ctx.sessionId,
-      nodeId: ctx.nodeId,
-      inputTokens: usage.inputTokens,
-      outputTokens: usage.outputTokens,
-      cacheReadTokens: usage.cacheReadTokens,
-      cacheWriteTokens: usage.cacheWriteTokens,
-      costUsd: usage.costUsd,
-      outcome: ctx.outcome,
-    });
-  } catch (err) {
-    console.error("[Mastery] Gagal mencatat pemakaian AI:", err);
-  }
+const MAX_PREREQ_NOTES_CHARS = 3000;
+
+/** Ingatan tutor: catatan node, kesalahan aktif, dan catatan node prasyarat (SPEC §5, §8). */
+export async function loadTutorMemory(roadmap: RoadmapDetail, node: NodeView): Promise<TutorMemory> {
+  const [memory, prereqRows] = await Promise.all([
+    loadNodeMemory(
+      node.id,
+      node.outcomes.map((o) => o.id),
+    ),
+    loadNotesForNodes(node.prerequisiteIds),
+  ]);
+  const notes = notesToText(
+    memory.sections.map((s) => ({
+      number: s.number,
+      title: sectionTitle(s.number, node.outcomes[s.number - 1]?.statement),
+      content: s.content,
+      aiAdditions: s.aiAdditions,
+    })),
+  );
+  const prerequisiteNotes = node.prerequisiteIds
+    .map((id) => {
+      const text = prereqRows
+        .filter((r) => r.nodeId === id)
+        .map((r) => [r.content, r.aiAdditions].filter(Boolean).join("\n\n"))
+        .join("\n\n")
+        .trim();
+      return { title: roadmap.nodesById[id]?.title ?? "", notes: text.slice(0, MAX_PREREQ_NOTES_CHARS) };
+    })
+    .filter((p) => p.title && p.notes);
+  return {
+    notes,
+    activeMistakes: memory.mistakes
+      .filter((m) => m.status === "aktif")
+      .map((m) => ({ number: m.number, description: m.description, correction: m.correction })),
+    prerequisiteNotes,
+  };
 }

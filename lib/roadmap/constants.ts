@@ -52,3 +52,13 @@ export const MAX_OUTCOMES = 5;
 
 /** Kata kerja yang tidak terukur; tidak boleh mengawali pernyataan capaian (SPEC §2). */
 export const VAGUE_VERBS = ["memahami", "mengetahui", "mengerti", "mengenal"] as const;
+
+/** Uji akhir (SPEC §6). */
+export const TEST_STATES = ["berlangsung", "selesai", "dibatalkan"] as const;
+export type TestState = (typeof TEST_STATES)[number];
+
+/** Kesalahan yang pernah dibuat (SPEC §8–9). */
+export const MISTAKE_STATUSES = ["aktif", "teratasi"] as const;
+export type MistakeStatus = (typeof MISTAKE_STATUSES)[number];
+export const MISTAKE_SOURCES = ["sesi", "uji"] as const;
+export type MistakeSource = (typeof MISTAKE_SOURCES)[number];

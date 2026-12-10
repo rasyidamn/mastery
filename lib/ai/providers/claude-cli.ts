@@ -8,7 +8,10 @@ import { join } from "node:path";
 import { SECRET_ENV, type AIConfig } from "../config";
 import { imagePlaceholder } from "../../attachments";
 import { AIError, type AIErrorCode, type AIErrorContext, userMessage } from "../errors";
-import type { AIProvider, AIUsage, ChatImage, ChatMessage, StreamOptions } from "../types";
+import { z } from "zod";
+
+import { parseJsonFromText } from "../json";
+import type { AIProvider, AIUsage, ChatImage, ChatMessage, JSONOptions, StreamOptions } from "../types";
 
 /**
  * Provider Claude Code CLI (`claude -p`). HANYA untuk testing lokal: memakai login
@@ -230,6 +233,16 @@ export class ClaudeCliProvider implements AIProvider {
       .join(" · ");
     if (!parsed && code === 0) return this.fail("invalid_output", `Output CLI tidak lengkap · ${info}`);
     return this.fail(classifyCliText(`${parsed?.result ?? ""} ${stderr}`), info);
+  }
+
+  /** CLI tidak punya structured output: skema JSON ditulis di system prompt, lalu jawaban divalidasi Zod. */
+  async chatJSON<T>(messages: ChatMessage[], system: string, schema: z.ZodType<T>, opts: JSONOptions = {}): Promise<T> {
+    const jsonSchema = JSON.stringify(z.toJSONSchema(schema, { io: "input", unrepresentable: "any" }));
+    const fullSystem = `${system}\n\nBalas HANYA dengan satu objek JSON yang valid sesuai JSON Schema berikut, tanpa teks lain dan tanpa blok kode:\n${jsonSchema}`;
+    let text = "";
+    for await (const delta of this.chatStream(messages, fullSystem, opts)) text += delta;
+    if (opts.signal?.aborted) throw this.fail("unknown", "Dibatalkan");
+    return parseJsonFromText(text, schema, this.ctx());
   }
 
   /** Streaming lewat `--output-format stream-json --include-partial-messages`. */

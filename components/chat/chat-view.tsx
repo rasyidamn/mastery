@@ -2,6 +2,7 @@
 
 import { AlertTriangle, ArrowDown, ClipboardCheck, Lightbulb, Lock, RotateCcw, Shuffle } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -9,7 +10,6 @@ import { Composer } from "@/components/chat/composer";
 import { AssistantAvatar, MessageItem, StreamingMessage } from "@/components/chat/message-item";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { MAX_IMAGES_PER_MESSAGE } from "@/lib/attachments";
 import type { ChatStreamEvent, ChatStreamRequest } from "@/lib/chat-stream";
 import { blobToBase64, ImageError, prepareImage, type PendingImage } from "@/lib/client-images";
@@ -386,17 +386,12 @@ export function ChatView({
             {a.label}
           </Button>
         ))}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span tabIndex={0}>
-              <Button type="button" variant="outline" size="sm" className="rounded-full" disabled>
-                <ClipboardCheck />
-                Mulai uji akhir
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Uji akhir resmi (yang mengubah status capaian) hadir di tahap 3.</TooltipContent>
-        </Tooltip>
+        <Button asChild variant="outline" size="sm" className="rounded-full">
+          <Link href={`/node/${nodeId}/uji${chatId ? `?sesi=${chatId}` : ""}`}>
+            <ClipboardCheck />
+            Mulai uji akhir
+          </Link>
+        </Button>
       </div>
     ) : null;
 

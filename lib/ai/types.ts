@@ -1,5 +1,7 @@
+import type { z } from "zod";
+
 import type { ImageMediaType } from "../attachments";
-import type { ProviderName } from "./config";
+import type { EffortLevel, ProviderName } from "./config";
 
 export type { ProviderName };
 
@@ -33,6 +35,11 @@ export type StreamOptions = {
   onUsage?: (usage: AIUsage) => void;
 };
 
+export type JSONOptions = StreamOptions & {
+  /** Mengganti AI_EFFORT untuk panggilan ini (mis. penilai memakai "high"). Diabaikan claude-cli. */
+  effort?: EffortLevel;
+};
+
 /** Kontrak yang dipakai kode fitur. Kode fitur tidak boleh tahu provider mana yang aktif. */
 export interface AIProvider {
   readonly name: ProviderName;
@@ -43,4 +50,10 @@ export interface AIProvider {
    * Bila `signal` dibatalkan, stream berhenti tanpa error (teks sejauh ini sudah diterima pemanggil).
    */
   chatStream(messages: ChatMessage[], system: string, opts?: StreamOptions): AsyncIterable<string>;
+  /**
+   * Jawaban terstruktur yang sudah divalidasi skema Zod ("AI mengusulkan, aplikasi memutuskan").
+   * Melempar AIError("invalid_output") bila jawaban tidak sesuai skema.
+   * Skema sebaiknya sederhana (string, boolean, integer, array, object) agar cocok dengan structured output API.
+   */
+  chatJSON<T>(messages: ChatMessage[], system: string, schema: z.ZodType<T>, opts?: JSONOptions): Promise<T>;
 }

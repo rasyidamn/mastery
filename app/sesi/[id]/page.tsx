@@ -34,7 +34,13 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
       : null;
 
   return (
-    <ChatShell header={<SessionHeader node={node} title={session.title} outcomes={node.outcomes} />}>
+    <ChatShell header={<SessionHeader
+          node={node}
+          title={session.title}
+          outcomes={node.outcomes}
+          sessionId={session.id}
+          hasReply={session.messages.some((m) => m.role === "assistant")}
+        />}>
       <ChatView
         // key: reset state bila berpindah ke sesi lain
         key={session.id}

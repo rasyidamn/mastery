@@ -3,7 +3,7 @@
 Aplikasi web pribadi untuk belajar mandiri berbasis roadmap bersama AI tutor. Konsep dan aturannya ada di
 [SPEC.md](SPEC.md). Stack dan pola kodenya mengikuti [FixLog](https://github.com/rasyidamn/fix-log).
 
-**Status:** tahap 2 (chat tutor). Uji akhir menyusul di tahap 3.
+**Status:** tahap 3 (hasil belajar: uji akhir, catatan, kesalahan). Pembuat roadmap AI menyusul di tahap 4.
 
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript (strict) · PostgreSQL 17 · Drizzle ORM ·
 Tailwind CSS v4 + shadcn/ui · Claude API (`@anthropic-ai/sdk`) · Vitest · pnpm
@@ -35,7 +35,7 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
 | Perintah | Fungsi |
 |---|---|
 | `pnpm dev` / `pnpm build` / `pnpm start` | Development / build / produksi (port 3001) |
-| `pnpm test` | Unit test logika roadmap, konfigurasi AI, prompt tutor (Vitest) |
+| `pnpm test` | Unit test logika roadmap & uji akhir, konfigurasi AI, prompt tutor (Vitest) |
 | `pnpm lint` / `pnpm typecheck` | ESLint / TypeScript |
 | `pnpm db:up` / `pnpm db:down` | Nyalakan / matikan container PostgreSQL |
 | `pnpm db:generate --name=x` | Buat migrasi dari perubahan `server/db/schema.ts` |
@@ -63,6 +63,21 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
   - Pengalaman chat dari FixLog: streaming, Stop (teks tersimpan), Buat ulang, Coba lagi, salin, lampiran gambar.
   - **Pemakaian AI** setiap jawaban dicatat di tabel `ai_usage` (token input/output/cache, biaya bila
     dilaporkan provider) untuk halaman Pemakaian di tahap 5.
+
+- **Uji akhir (tahap 3):** tombol *Uji akhir* (halaman node) atau *Mulai uji akhir* (chat) membuka `/node/[id]/uji`,
+  lalu `/uji/[id]`.
+  - Satu soal terbuka per capaian yang belum lulus (semua bila sudah lulus semua); soal uji ulang berbeda dari
+    soal sebelumnya. Jawaban tersimpan otomatis; uji bisa dibatalkan tanpa mengubah status.
+  - Petunjuk boleh diminta dengan peringatan; permintaannya dicatat dan capaian itu tidak lulus pada percobaan ini.
+  - Penilai adalah panggilan AI terpisah tanpa riwayat chat, ketat terhadap kriteria lulus (effort `high`).
+    Aplikasi yang memutuskan (`lib/roadmap/test-rules.ts`): kosong / memakai petunjuk = tidak lulus; hasil
+    terbaru berlaku; semua lulus → *Dikuasai*; pernah dikuasai lalu gagal → *Perlu diulang*; selain itu
+    *Sedang dipelajari*. Soal, jawaban, petunjuk, dan umpan balik disimpan sebagai bukti.
+- **Catatan per node:** satu bagian per capaian + *Umum*. Tombol *Perbarui catatan* di sesi merangkum sesi ke
+  catatan. Bagian yang diedit pelajar tidak ditimpa; tulisan AI berikutnya muncul sebagai *Tambahan AI*.
+- **Kesalahan yang pernah dibuat:** dicatat dari sesi (saat perbarui catatan) dan dari uji akhir, berstatus
+  *aktif* atau *teratasi* (dengan bukti jawaban benar tanpa petunjuk).
+- **Ingatan tutor:** catatan node, kesalahan aktif, dan catatan node prasyarat ikut dikirim ke tutor.
 
 Logika murni ada di `lib/roadmap/` (`locks.ts`, `graph.ts`, `format.ts`, `progress.ts`) dan diuji di `*.test.ts`.
 
@@ -112,9 +127,12 @@ Kesalahan struktur dasar dilaporkan dulu; key ganda, prasyarat, dan siklus dicek
 ## Struktur folder
 
 ```
-app/                  # halaman: beranda, roadmap/[id], roadmap/impor, node/[id], node/[id]/belajar, sesi/[id]
+app/                  # halaman: beranda, roadmap/[id], roadmap/impor, node/[id], node/[id]/belajar, sesi/[id],
+                      #          node/[id]/uji, uji/[id]
 app/api/sesi/stream/  # streaming jawaban tutor (NDJSON)
 components/chat/      # tampilan chat (porting FixLog) + header sesi & panel capaian
+components/test/      # form uji akhir
+components/notes/     # editor catatan, tombol perbarui catatan
 components/roadmap/   # kartu node, status, mode, ekspor/impor, dialog ubah status
 lib/ai/               # provider AI (Claude API / Claude Code CLI), error Indonesia, prompt tutor
 components/ui/        # shadcn (disalin dari FixLog)
@@ -123,7 +141,10 @@ server/db/            # koneksi & skema Drizzle
 server/queries/       # query baca (Server Components)
 server/actions/       # Server Actions (mutasi)
 server/roadmap-store.ts  # operasi tulis yang dipakai actions & script
-server/chat-service.ts   # aturan chat: node terkunci, mulai belajar, riwayat, catat pemakaian
+server/chat-service.ts   # aturan chat: node terkunci, mulai belajar, riwayat, ingatan tutor
+server/test-service.ts   # uji akhir: susun soal, petunjuk, penilaian, perubahan status
+server/notes-service.ts  # catatan node & kesalahan dari sesi
+server/usage.ts          # pencatatan pemakaian AI (tutor, uji_soal, uji_petunjuk, uji_nilai, catatan)
 scripts/              # seed, impor CLI
 data/contoh/          # roadmap contoh
 ```

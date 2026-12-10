@@ -14,13 +14,14 @@ import {
   idSchema,
   imagesSchema,
   loadHistory,
+  loadTutorMemory,
   makeTitle,
   markNodeStarted,
-  recordUsage,
   sessionNumber,
 } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
 import { toMessageDTO } from "@/server/queries/sessions";
+import { recordUsage } from "@/server/usage";
 
 const { chatSessions, messages, messageAttachments } = schema;
 
@@ -158,8 +159,11 @@ export async function POST(request: Request) {
 
   request.signal.addEventListener("abort", () => abort.abort(), { once: true });
   const encoder = new TextEncoder();
-  const number = await sessionNumber(nodeId, sessionCreatedAt);
-  const system = TUTOR_SYSTEM_PROMPT + tutorContextBlock(target.roadmap, target.node, number);
+  const [number, memory] = await Promise.all([
+    sessionNumber(nodeId, sessionCreatedAt),
+    loadTutorMemory(target.roadmap, target.node),
+  ]);
+  const system = TUTOR_SYSTEM_PROMPT + tutorContextBlock(target.roadmap, target.node, number, memory);
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -214,7 +218,7 @@ export async function POST(request: Request) {
         logAIError(aiErr, { provider: ai?.name ?? "-", model: ai?.model }, "tutor");
         send({ type: "error", error: aiErr.message, code: aiErr.code });
       } finally {
-        if (usage && ai) await recordUsage(usage, { provider: ai.name, sessionId, nodeId, outcome });
+        if (usage && ai) await recordUsage(usage, { purpose: "tutor", provider: ai.name, sessionId, nodeId, outcome });
         activeStreams.delete(sessionId);
         revalidatePath("/", "layout");
         open = false;

@@ -3,6 +3,7 @@ import {
   check,
   customType,
   index,
+  boolean,
   integer,
   jsonb,
   numeric,
@@ -11,6 +12,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
@@ -22,6 +24,9 @@ import {
   ROADMAP_MODES,
   ROADMAP_STATES,
   STATUS_SOURCES,
+  MISTAKE_SOURCES,
+  MISTAKE_STATUSES,
+  TEST_STATES,
 } from "../../lib/roadmap/constants";
 
 /** Data biner (bytea), dibaca/ditulis sebagai Buffer oleh driver postgres-js. */
@@ -37,6 +42,9 @@ export const nodeStatusEnum = pgEnum("node_status", NODE_STATUSES);
 export const outcomeStatusEnum = pgEnum("outcome_status", OUTCOME_STATUSES);
 export const statusSourceEnum = pgEnum("status_source", STATUS_SOURCES);
 export const bloomLevelEnum = pgEnum("bloom_level", BLOOM_LEVELS);
+export const testStateEnum = pgEnum("test_state", TEST_STATES);
+export const mistakeStatusEnum = pgEnum("mistake_status", MISTAKE_STATUSES);
+export const mistakeSourceEnum = pgEnum("mistake_source", MISTAKE_SOURCES);
 export const messageRoleEnum = pgEnum("message_role", ["user", "assistant"]);
 
 const timestamps = {
@@ -231,6 +239,97 @@ export const aiUsage = pgTable(
   (t) => [index("ai_usage_created_idx").on(t.createdAt)],
 );
 
+/** Satu percobaan uji akhir sebuah node (SPEC §6). */
+export const testAttempts = pgTable(
+  "test_attempts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    /** Sesi chat tempat uji dimulai (bila ada). */
+    sessionId: uuid("session_id").references(() => chatSessions.id, { onDelete: "set null" }),
+    state: testStateEnum("state").notNull().default("berlangsung"),
+    /** Ringkasan hasil dari penilai. */
+    summary: text("summary"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("test_attempts_node_idx").on(t.nodeId, t.createdAt)],
+);
+
+/** Soal uji akhir untuk satu capaian, beserta jawaban dan penilaiannya (bukti). */
+export const testItems = pgTable(
+  "test_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => testAttempts.id, { onDelete: "cascade" }),
+    outcomeId: uuid("outcome_id")
+      .notNull()
+      .references(() => outcomes.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    question: text("question").notNull(),
+    answer: text("answer"),
+    /** Waktu pelajar meminta petunjuk (dicatat walau AI gagal memberi petunjuk). */
+    hintRequestedAt: timestamp("hint_requested_at", { withTimezone: true }),
+    /** Petunjuk yang diterima. Bila terisi, capaian ini tidak lulus pada percobaan ini. */
+    hint: text("hint"),
+    /** Keputusan aplikasi (null = belum dinilai). */
+    passed: boolean("passed"),
+    feedback: text("feedback"),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+  },
+  (t) => [index("test_items_attempt_idx").on(t.attemptId, t.position), index("test_items_outcome_idx").on(t.outcomeId)],
+);
+
+/**
+ * Catatan node per bagian (SPEC §8): satu bagian per capaian (outcomeId) dan satu bagian "Umum" (outcomeId null).
+ * Bagian yang sudah diedit pelajar tidak ditimpa AI; tambahan AI masuk ke aiAdditions.
+ */
+export const noteSections = pgTable(
+  "note_sections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    outcomeId: uuid("outcome_id").references(() => outcomes.id, { onDelete: "cascade" }),
+    content: text("content").notNull().default(""),
+    aiAdditions: text("ai_additions"),
+    editedByUser: boolean("edited_by_user").notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [unique("note_sections_node_outcome_uq").on(t.nodeId, t.outcomeId).nullsNotDistinct()],
+);
+
+/** Kesalahan yang pernah dibuat pelajar (SPEC §8–9). */
+export const mistakes = pgTable(
+  "mistakes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    outcomeId: uuid("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
+    description: text("description").notNull(),
+    correction: text("correction").notNull(),
+    status: mistakeStatusEnum("status").notNull().default("aktif"),
+    source: mistakeSourceEnum("source").notNull(),
+    sessionId: uuid("session_id").references(() => chatSessions.id, { onDelete: "set null" }),
+    testItemId: uuid("test_item_id").references(() => testItems.id, { onDelete: "set null" }),
+    /** Bukti kesalahan teratasi (dijawab benar tanpa petunjuk). */
+    resolvedEvidence: text("resolved_evidence"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("mistakes_node_idx").on(t.nodeId, t.status),
+    check("mistakes_resolved_check", sql`${t.status} <> 'teratasi' OR ${t.resolvedAt} IS NOT NULL`),
+  ],
+);
+
 export const roadmapsRelations = relations(roadmaps, ({ many }) => ({
   phases: many(phases),
   nodes: many(nodes),
@@ -247,6 +346,29 @@ export const nodesRelations = relations(nodes, ({ one, many }) => ({
   outcomes: many(outcomes),
   statusChanges: many(nodeStatusChanges),
   sessions: many(chatSessions),
+  testAttempts: many(testAttempts),
+  noteSections: many(noteSections),
+  mistakes: many(mistakes),
+}));
+
+export const testAttemptsRelations = relations(testAttempts, ({ one, many }) => ({
+  node: one(nodes, { fields: [testAttempts.nodeId], references: [nodes.id] }),
+  items: many(testItems),
+}));
+
+export const testItemsRelations = relations(testItems, ({ one }) => ({
+  attempt: one(testAttempts, { fields: [testItems.attemptId], references: [testAttempts.id] }),
+  outcome: one(outcomes, { fields: [testItems.outcomeId], references: [outcomes.id] }),
+}));
+
+export const noteSectionsRelations = relations(noteSections, ({ one }) => ({
+  node: one(nodes, { fields: [noteSections.nodeId], references: [nodes.id] }),
+  outcome: one(outcomes, { fields: [noteSections.outcomeId], references: [outcomes.id] }),
+}));
+
+export const mistakesRelations = relations(mistakes, ({ one }) => ({
+  node: one(nodes, { fields: [mistakes.nodeId], references: [nodes.id] }),
+  outcome: one(outcomes, { fields: [mistakes.outcomeId], references: [outcomes.id] }),
 }));
 
 export const chatSessionsRelations = relations(chatSessions, ({ one, many }) => ({
@@ -279,3 +401,7 @@ export type NodeStatusChange = typeof nodeStatusChanges.$inferSelect;
 export type ChatSession = typeof chatSessions.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 export type MessageAttachment = typeof messageAttachments.$inferSelect;
+export type TestAttempt = typeof testAttempts.$inferSelect;
+export type TestItem = typeof testItems.$inferSelect;
+export type NoteSection = typeof noteSections.$inferSelect;
+export type Mistake = typeof mistakes.$inferSelect;

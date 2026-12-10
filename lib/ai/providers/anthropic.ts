@@ -1,10 +1,12 @@
 import "server-only";
 
 import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import type { z } from "zod";
 
 import type { AIConfig } from "../config";
 import { AIError, toAIError, userMessage, type AIErrorContext } from "../errors";
-import type { AIProvider, AIUsage, ChatMessage, StreamOptions } from "../types";
+import type { AIProvider, AIUsage, ChatMessage, JSONOptions, StreamOptions } from "../types";
 
 type ApiConfig = Extract<AIConfig, { provider: "anthropic" }>;
 
@@ -109,5 +111,47 @@ export class AnthropicProvider implements AIProvider {
       throw new AIError("refusal", userMessage("refusal", this.ctx()), "stop_reason=refusal");
     }
     if (!produced) throw new AIError("invalid_output", userMessage("invalid_output", this.ctx()), "Jawaban kosong");
+  }
+
+  async chatJSON<T>(messages: ChatMessage[], system: string, schema: z.ZodType<T>, opts: JSONOptions = {}): Promise<T> {
+    const useFallback = FALLBACK_MODELS.has(this.model);
+    let message;
+    try {
+      // Streaming + finalMessage(): mencegah timeout HTTP untuk jawaban panjang.
+      const stream = this.client.beta.messages.stream(
+        {
+          model: this.model,
+          max_tokens: this.config.maxTokens,
+          system,
+          messages: toParams(messages),
+          output_config: { effort: opts.effort ?? this.config.effort, format: betaZodOutputFormat(schema) },
+          ...(useFallback ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
+        },
+        { signal: opts.signal },
+      );
+      message = await stream.finalMessage();
+    } catch (err) {
+      throw toAIError(err, this.ctx());
+    }
+
+    opts.onUsage?.({
+      model: message.model,
+      inputTokens: message.usage.input_tokens,
+      outputTokens: message.usage.output_tokens,
+      cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
+      costUsd: null,
+    });
+    if (message.stop_reason === "refusal") {
+      throw new AIError("refusal", userMessage("refusal", this.ctx()), "stop_reason=refusal");
+    }
+    if (message.stop_reason === "max_tokens") {
+      throw new AIError("invalid_output", userMessage("invalid_output", this.ctx()), "stop_reason=max_tokens");
+    }
+    const parsed = message.parsed_output;
+    if (parsed == null) {
+      throw new AIError("invalid_output", userMessage("invalid_output", this.ctx()), "parsed_output kosong");
+    }
+    return parsed as T;
   }
 }

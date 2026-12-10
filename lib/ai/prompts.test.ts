@@ -48,4 +48,24 @@ describe("tutorContextBlock", () => {
     expect(text).toContain("sesi ke-3");
     expect(text).not.toMatch(/\n\n\n/);
   });
+
+  it("menyertakan catatan, kesalahan aktif, dan catatan prasyarat", () => {
+    const { roadmap, node } = fixture(false);
+    const text = tutorContextBlock(roadmap, node, 2, {
+      notes: "### Capaian 1\n- 192 = 11000000",
+      activeMistakes: [{ number: 1, description: "Mengira /24 berarti 24 host", correction: "/24 = 24 bit network" }],
+      prerequisiteNotes: [{ title: "Biner & IP", notes: "- 8 bit per oktet" }],
+    });
+    expect(text).toContain("<catatan_node>\n### Capaian 1");
+    expect(text).toContain("[capaian 1] Mengira /24 berarti 24 host → yang benar: /24 = 24 bit network");
+    expect(text).toContain("## Biner & IP\n- 8 bit per oktet");
+    expect(text).toContain("Lanjutkan dari <catatan_node>");
+  });
+
+  it("tanpa ingatan: catatan kosong, tanpa blok prasyarat", () => {
+    const { roadmap, node } = fixture(false);
+    const text = tutorContextBlock(roadmap, node, 1);
+    expect(text).toContain("(belum ada catatan)");
+    expect(text).not.toContain("<catatan_prasyarat>");
+  });
 });

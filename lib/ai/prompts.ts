@@ -1,6 +1,16 @@
 import { BLOOM_LABELS, MODE_LABELS, NODE_STATUS_LABELS, OUTCOME_STATUS_LABELS } from "../roadmap/constants";
 import type { NodeView, RoadmapDetail } from "../../server/queries/roadmaps";
 
+/** Ingatan tutor tentang node (SPEC §5, §8). */
+export type TutorMemory = {
+  /** Catatan node sebagai teks (lihat notesToText). */
+  notes: string;
+  activeMistakes: { number: number | null; description: string; correction: string }[];
+  prerequisiteNotes: { title: string; notes: string }[];
+};
+
+const NO_MEMORY: TutorMemory = { notes: "", activeMistakes: [], prerequisiteNotes: [] };
+
 /**
  * System prompt tutor (SPEC §2, §5, §6). Bagian ini tetap sama untuk semua node;
  * konteks node ditambahkan di belakangnya (lihat tutorContextBlock).
@@ -28,9 +38,14 @@ Saat pelajar bingung atau minta bantuan:
 - Pelajar boleh bertanya di luar alur, minta mundur, atau minta langsung uji. Ikuti permintaannya, lalu kembali ke capaian yang belum dikuasai.
 
 Uji akhir dan status:
-- Status capaian dan node HANYA ditentukan aplikasi dari hasil uji akhir resmi. Kamu TIDAK BOLEH menyatakan bahwa sebuah capaian "lulus" atau node "dikuasai", dan jangan menjanjikan perubahan status.
-- Uji akhir resmi dimulai lewat tombol "Mulai uji akhir" di aplikasi. Fitur itu BELUM tersedia di versi ini. Bila pelajar minta uji akhir, jelaskan hal ini dengan singkat, lalu tawarkan latihan setara uji akhir (tanpa petunjuk) yang tidak mengubah status.
+- Status capaian dan node HANYA ditentukan aplikasi dari hasil uji akhir resmi, yang dinilai oleh penilai terpisah. Kamu TIDAK BOLEH menyatakan bahwa sebuah capaian "lulus" atau node "dikuasai", dan jangan menjanjikan perubahan status.
+- Uji akhir resmi dimulai lewat tombol "Mulai uji akhir" di aplikasi (di atas kotak pesan). Kamu tidak menjalankan dan tidak menilai uji akhir. Bila pelajar minta diuji, atau menurutmu ia sudah siap, arahkan ke tombol itu. Kamu boleh memberi latihan setara uji akhir di chat, tetapi jelaskan bahwa latihan itu tidak mengubah status.
 - Kolom status di <konteks_node> adalah status resmi dari aplikasi. Prioritaskan capaian yang statusnya "Belum".
+
+Ingatan:
+- <catatan_node> berisi ringkasan sesi-sesi sebelumnya. Pakai untuk melanjutkan, jangan mengulang dari nol hal yang sudah dikuasai.
+- <kesalahan_aktif> berisi miskonsepsi pelajar yang belum teratasi. PRIORITASKAN: susun pertanyaan yang menguji apakah kesalahan itu masih terjadi, dan luruskan bila muncul lagi.
+- <catatan_prasyarat> berisi catatan node prasyarat; pakai untuk menghubungkan materi baru dengan yang sudah dipelajari.
 
 Gaya:
 - Selalu Bahasa Indonesia yang santai tapi jelas. Istilah teknis tetap dalam bentuk aslinya (mis. subnet mask, default gateway, DHCP).
@@ -44,7 +59,12 @@ function line(label: string, value: string | null | undefined): string {
 }
 
 /** Konteks node untuk system prompt: roadmap, capaian (dengan status resmi), prasyarat, dan mode. */
-export function tutorContextBlock(roadmap: RoadmapDetail, node: NodeView, sessionNumber: number): string {
+export function tutorContextBlock(
+  roadmap: RoadmapDetail,
+  node: NodeView,
+  sessionNumber: number,
+  memory: TutorMemory = NO_MEMORY,
+): string {
   const phaseIndex = roadmap.phases.findIndex((p) => p.id === node.phaseId);
   const phase = roadmap.phases[phaseIndex];
   const prereqs = node.prerequisiteIds.map((id) => roadmap.nodesById[id]).filter(Boolean);
@@ -73,7 +93,32 @@ export function tutorContextBlock(roadmap: RoadmapDetail, node: NodeView, sessio
   const session =
     sessionNumber <= 1
       ? "Ini sesi pertama pelajar di node ini: mulai dengan cek awal."
-      : `Ini sesi ke-${sessionNumber} pelajar di node ini. Riwayat sesi sebelumnya belum tersedia untukmu; tanyakan singkat sampai mana ia belajar bila perlu.`;
+      : `Ini sesi ke-${sessionNumber} pelajar di node ini. ${
+          memory.notes.trim()
+            ? "Lanjutkan dari <catatan_node>; tanyakan singkat bila perlu memastikan sampai mana ia belajar."
+            : "Catatan sesi sebelumnya belum ada; tanyakan singkat sampai mana ia belajar bila perlu."
+        }`;
+
+  const mistakesText = memory.activeMistakes.length
+    ? memory.activeMistakes
+        .map((m) => `- ${m.number ? `[capaian ${m.number}] ` : ""}${m.description} → yang benar: ${m.correction}`)
+        .join("\n")
+    : "- (tidak ada)";
+  const memoryBlock = [
+    "<catatan_node>",
+    memory.notes.trim() || "(belum ada catatan)",
+    "</catatan_node>",
+    "<kesalahan_aktif>",
+    mistakesText,
+    "</kesalahan_aktif>",
+    ...(memory.prerequisiteNotes.length
+      ? [
+          "<catatan_prasyarat>",
+          ...memory.prerequisiteNotes.map((p) => `## ${p.title}\n${p.notes}`),
+          "</catatan_prasyarat>",
+        ]
+      : []),
+  ];
 
   return [
     "",
@@ -97,6 +142,8 @@ export function tutorContextBlock(roadmap: RoadmapDetail, node: NodeView, sessio
     "",
     session,
     "</konteks_node>",
+    "",
+    ...memoryBlock,
   ]
     .filter((l, i, all) => l !== "" || all[i - 1] !== "")
     .join("\n");
