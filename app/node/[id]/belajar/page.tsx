@@ -25,7 +25,7 @@ export default async function NewSessionPage({ params }: PageProps<"/node/[id]/b
   const { id } = await params;
   const node = await load(id);
   if (!node) notFound();
-  const status = getAIStatus();
+  const status = getAIStatus("tutor");
 
   return (
     <ChatShell header={<SessionHeader node={node} title="Sesi baru" outcomes={node.outcomes} />}>

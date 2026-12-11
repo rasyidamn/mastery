@@ -21,7 +21,7 @@ import {
 import { idSchema } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
 import { insertRoadmapFile } from "@/server/roadmap-store";
-import { recordUsage, type UsagePurpose } from "@/server/usage";
+import { aiTaskFor, recordUsage, type UsagePurpose } from "@/server/usage";
 
 const { roadmapDrafts, chatSessions, messages } = schema;
 
@@ -107,7 +107,7 @@ async function callAI<T>(purpose: UsagePurpose, sessionId: string, fn: (ai: AIPr
   let ai: AIProvider | null = null;
   let usage: AIUsage | null = null;
   try {
-    ai = getAI();
+    ai = getAI(aiTaskFor(purpose));
     const data = await fn(ai, (u) => (usage = u));
     if (usage) await recordUsage(usage, { purpose, provider: ai.name, sessionId, outcome: "done" });
     return { ok: true as const, data };

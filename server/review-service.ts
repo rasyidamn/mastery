@@ -17,7 +17,7 @@ import {
 import { canReview, pickReviewOutcome, scheduleOnMastered } from "@/lib/roadmap/review-rules";
 import { db, schema } from "@/server/db";
 import { applyDueReviews } from "@/server/review-schedule";
-import { recordUsage, type UsagePurpose } from "@/server/usage";
+import { aiTaskFor, recordUsage, type UsagePurpose } from "@/server/usage";
 
 const { nodes, outcomes, reviewItems, testItems, mistakes, nodeStatusChanges } = schema;
 
@@ -40,7 +40,7 @@ async function withAI<T>(
   let ai: AIProvider | null = null;
   let usage: AIUsage | null = null;
   try {
-    ai = getAI();
+    ai = getAI(aiTaskFor(purpose));
     const value = await run(ai, (u) => (usage = u));
     if (usage) await recordUsage(usage, { purpose, provider: ai.name, nodeId, outcome: "done" });
     return { ok: true, value };

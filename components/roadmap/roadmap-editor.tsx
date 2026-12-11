@@ -171,7 +171,6 @@ export function RoadmapEditor({ target, initial }: { target: EditorTarget; initi
           .join(" "),
       );
       router.push(`/roadmap/${target.roadmapId}`);
-      router.refresh();
     });
 
   const requestSaveRoadmap = () => {

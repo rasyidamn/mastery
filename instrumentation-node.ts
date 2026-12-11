@@ -8,7 +8,8 @@ export async function registerNode() {
   if (process.env.MIGRATE_ON_START === "1" && process.env.DATABASE_URL) {
     const { runMigrations } = await import("./server/migrate");
     try {
-      const applied = await runMigrations(process.env.DATABASE_URL);
+      // Neon: migrasi lewat koneksi langsung (DATABASE_URL_UNPOOLED), aplikasi lewat pooler (DATABASE_URL).
+      const applied = await runMigrations(process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL);
       console.log(`[Mastery] Migrasi database selesai (${applied}).`);
     } catch (err) {
       console.error("[Mastery] Migrasi database gagal; server dihentikan.", err);
@@ -18,7 +19,7 @@ export async function registerNode() {
 
   if (process.env.DATABASE_URL) startReviewTimer(process.env.DATABASE_URL);
 
-  const { readAIConfig, PROVIDER_LABELS } = await import("./lib/ai/config");
+  const { AI_TASKS, readAIConfig, PROVIDER_LABELS } = await import("./lib/ai/config");
   const problems: string[] = [];
 
   if (!process.env.DATABASE_URL?.trim()) problems.push("DATABASE_URL belum diisi");
@@ -31,6 +32,14 @@ export async function registerNode() {
     const model = config.model ?? "model bawaan CLI";
     const extra = "effort" in config && config.effort ? ` · effort ${config.effort}` : "";
     console.log(`[Mastery] AI aktif: ${PROVIDER_LABELS[config.provider]} (${config.provider}) · ${model}${extra}`);
+    for (const task of AI_TASKS) {
+      const t = readAIConfig(process.env, task);
+      if (!t.ok) continue;
+      const tEffort = "effort" in t.config ? t.config.effort : null;
+      const baseEffort = "effort" in config ? config.effort : null;
+      if (t.config.model === config.model && tEffort === baseEffort) continue;
+      console.log(`[Mastery]   · ${task}: ${t.config.model ?? "model bawaan CLI"}${tEffort ? ` · effort ${tEffort}` : ""}`);
+    }
     if (config.provider === "claude-cli" && process.env.NODE_ENV === "production") {
       console.warn("[Mastery] Peringatan: claude-cli hanya untuk testing lokal, bukan untuk produksi.");
     }

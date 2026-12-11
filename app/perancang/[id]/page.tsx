@@ -22,7 +22,7 @@ export default async function PlannerPage({ params, searchParams }: PageProps<"/
   const planner = await getPlanner(id);
   if (!planner) notFound();
 
-  const status = getAIStatus();
+  const status = getAIStatus("perancang");
   const errorCode = AI_ERROR_CODES.find((c) => c === gagal);
   const unanswered = planner.messages.at(-1)?.role === "user";
   const initialError =

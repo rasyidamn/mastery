@@ -2,7 +2,6 @@
 
 import { CheckCircle2, CircleHelp, Loader2, Send, XCircle } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -14,7 +13,6 @@ import type { ReviewItemView } from "@/server/queries/review";
 
 /** Satu pertanyaan review: jawab (atau "Saya lupa"), lalu tampil hasil penilaian. */
 export function ReviewCard({ item }: { item: ReviewItemView }) {
-  const router = useRouter();
   const [answer, setAnswer] = useState("");
   const [pending, startTransition] = useTransition();
   const [mode, setMode] = useState<"jawab" | "lupa" | null>(null);
@@ -32,7 +30,6 @@ export function ReviewCard({ item }: { item: ReviewItemView }) {
             : "Lulus.",
         );
       } else toast.info("Belum lulus. Lihat umpan baliknya.");
-      router.refresh();
     });
   };
 
