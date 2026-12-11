@@ -13,7 +13,15 @@ const globalForDb = globalThis as unknown as {
 };
 
 const client =
-  globalForDb.pgClient ?? postgres(serverEnv().DATABASE_URL, { max: 10 });
+  globalForDb.pgClient ??
+  postgres(serverEnv().DATABASE_URL, {
+    max: 10,
+    // Neon mematikan compute yang menganggur (scale to zero) dan memutus koneksinya. Koneksi menganggur
+    // ditutup sendiri lebih dulu, supaya query pertama setelah jeda tidak jatuh di koneksi yang sudah mati.
+    idle_timeout: 20,
+    max_lifetime: 60 * 30,
+    connect_timeout: 15,
+  });
 
 if (process.env.NODE_ENV !== "production") globalForDb.pgClient = client;
 
