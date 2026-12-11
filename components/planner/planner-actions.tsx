@@ -40,11 +40,20 @@ export function PlannerActions({
   const [, startTransition] = useTransition();
   const [error, setError] = useState<{ message: string; list?: string[] } | null>(null);
 
-  const run = (kind: "outline" | "details") =>
+  const run = (kind: "outline" | "details") => {
+    // Di luar transition supaya spinner langsung tampil: setState di dalam async transition
+    // baru dirender setelah seluruh aksi selesai (bisa 1–3 menit).
+    setError(null);
+    setRunning(kind);
     startTransition(async () => {
-      setError(null);
-      setRunning(kind);
-      const r = kind === "outline" ? await generateOutlineAction(sessionId) : await generateDetailsAction(sessionId);
+      let r: Awaited<ReturnType<typeof generateOutlineAction | typeof generateDetailsAction>>;
+      try {
+        r = kind === "outline" ? await generateOutlineAction(sessionId) : await generateDetailsAction(sessionId);
+      } catch {
+        setRunning(null);
+        setError({ message: "Koneksi ke server terputus. Muat ulang halaman, lalu coba lagi." });
+        return;
+      }
       setRunning(null);
       if (!r.ok) {
         setError({ message: r.error, list: "errors" in r ? r.errors : undefined });
@@ -56,6 +65,7 @@ export function PlannerActions({
         router.push(`/perancang/${sessionId}/tinjau`);
       }
     });
+  };
 
   const busy = running !== null;
   const outlineLabel = stage === "wawancara" ? "Susun kerangka" : "Susun ulang kerangka";
