@@ -55,7 +55,6 @@ export function PlannerActions({
         toast.success(r.data.problems ? `Node sudah dirinci; ada ${r.data.problems} hal untuk diperiksa.` : "Semua node sudah dirinci.");
         router.push(`/perancang/${sessionId}/tinjau`);
       }
-      router.refresh();
     });
 
   const busy = running !== null;

@@ -70,7 +70,6 @@ export function TestForm({ attemptId, nodeId, items }: { attemptId: string; node
         return;
       }
       toast.success("Jawaban sudah dinilai.");
-      router.refresh();
     });
 
   return (

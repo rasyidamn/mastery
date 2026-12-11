@@ -33,7 +33,6 @@ export function UpdateNotesButton({ sessionId, disabled }: { sessionId: string; 
               toast.success(parts.join(" · "), {
                 action: { label: "Lihat", onClick: () => router.push(`/node/${r.data.nodeId}#catatan`) },
               });
-              router.refresh();
             })
           }
         >
