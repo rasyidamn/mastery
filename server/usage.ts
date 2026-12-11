@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AIUsage } from "@/lib/ai";
+import type { AITask } from "@/lib/ai/config";
 import { db, schema } from "@/server/db";
 
 export type UsagePurpose =
@@ -15,6 +16,23 @@ export type UsagePurpose =
   | "perancang"
   | "perancang_kerangka"
   | "perancang_rincian";
+
+/** Pekerjaan AI (penentu model, lihat AI_MODEL_<PEKERJAAN>) untuk tiap kegunaan. */
+const PURPOSE_TASK: Record<UsagePurpose, AITask> = {
+  tutor: "tutor",
+  ringkasan: "catatan",
+  catatan: "catatan",
+  review_soal: "review",
+  review_nilai: "review",
+  uji_soal: "uji",
+  uji_petunjuk: "uji",
+  uji_nilai: "uji",
+  perancang: "perancang",
+  perancang_kerangka: "perancang",
+  perancang_rincian: "perancang",
+};
+
+export const aiTaskFor = (purpose: UsagePurpose): AITask => PURPOSE_TASK[purpose];
 
 /** Catat pemakaian token satu panggilan AI. Gagal mencatat tidak boleh menggagalkan fitur. */
 export async function recordUsage(

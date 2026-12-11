@@ -24,7 +24,7 @@ export default async function SessionPage({ params, searchParams }: PageProps<"/
   const node = roadmap?.nodesById[session.nodeId];
   if (!node) notFound();
 
-  const status = getAIStatus();
+  const status = getAIStatus("tutor");
   // ?gagal=<kode>: pesan pertama sesi baru gagal dijawab AI (lihat ChatView).
   const errorCode = AI_ERROR_CODES.find((c) => c === gagal);
   const unanswered = session.messages.at(-1)?.role === "user";

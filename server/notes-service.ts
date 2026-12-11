@@ -7,7 +7,7 @@ import { NOTES_WRITER_SYSTEM, notesUpdateSchema, notesWriterPrompt, transcriptTe
 import { idSchema } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
 import { loadNodeMemory } from "@/server/memory";
-import { recordUsage } from "@/server/usage";
+import { aiTaskFor, recordUsage } from "@/server/usage";
 
 const { noteSections, mistakes, messages, outcomes, chatSessions } = schema;
 
@@ -49,7 +49,7 @@ export async function updateNotesFromSession(sessionId: string): Promise<NotesRe
   let usage: AIUsage | null = null;
   let update;
   try {
-    ai = getAI();
+    ai = getAI(aiTaskFor("catatan"));
     update = await ai.chatJSON(
       [
         {

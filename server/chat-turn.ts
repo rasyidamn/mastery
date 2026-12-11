@@ -13,7 +13,7 @@ import { loadAIContext } from "@/server/chat-memory";
 import { contentSchema, idSchema, imagesSchema, type UploadedImage } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
 import { toMessageDTO } from "@/server/queries/sessions";
-import { recordUsage, type UsagePurpose } from "@/server/usage";
+import { aiTaskFor, recordUsage, type UsagePurpose } from "@/server/usage";
 
 /**
  * Bagian bersama route streaming chat (tutor & perancang roadmap): validasi permintaan,
@@ -169,7 +169,7 @@ export function streamReply(opts: {
           opts.system(),
         ]);
         const system = summary ? `${baseSystem}\n\n${summaryContextBlock(summary)}` : baseSystem;
-        ai = getAI();
+        ai = getAI(aiTaskFor(purpose));
         send({ type: "start", provider: ai.name, model: ai.model });
         for await (const delta of ai.chatStream(history, system, {
           signal: abort.signal,

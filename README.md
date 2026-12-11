@@ -31,6 +31,9 @@ Isi bagian AI di `.env`:
   untuk endpoint apa pun yang meniru API OpenAI (Ollama, LM Studio, vLLM, OpenRouter, OpenCode Go, …). Isi
   `AI_MODEL` dan variabel provider tersebut (lihat `.env.example`); aplikasi menyebut variabel yang kurang saat start.
   - `AI_EFFORT` dikirim sebagai pengaturan reasoning hanya bila diisi; kosongkan untuk model yang tidak mendukungnya.
+  - Model & effort per pekerjaan (opsional): `AI_MODEL_TUTOR`, `AI_MODEL_UJI`, `AI_MODEL_REVIEW`, `AI_MODEL_CATATAN`,
+    `AI_MODEL_PERANCANG` dan pasangan `AI_EFFORT_<PEKERJAAN>`. Yang kosong memakai `AI_MODEL` / `AI_EFFORT`; provider tetap satu.
+    Model yang dipakai tiap pekerjaan terlihat di halaman Pemakaian.
   - Endpoint yang tidak mendukung structured output otomatis jatuh ke parse JSON dari teks.
   - Halaman Pemakaian hanya punya tarif model Claude (`lib/ai/pricing.ts`); model lain tercatat tokennya
     dan tampil "tanpa tarif" sampai tarifnya ditambahkan di tabel itu.

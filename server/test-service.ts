@@ -19,7 +19,7 @@ import { applyResults, decidePass, nodeStatusAfterTest, outcomesToTest } from "@
 import { getTutorTarget, idSchema } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
 import { loadNodeMemory } from "@/server/memory";
-import { recordUsage, type UsagePurpose } from "@/server/usage";
+import { aiTaskFor, recordUsage, type UsagePurpose } from "@/server/usage";
 
 const { testAttempts, testItems, outcomes, nodes, mistakes } = schema;
 
@@ -38,7 +38,7 @@ async function callAI<T>(
   let ai: AIProvider | null = null;
   let usage: AIUsage | null = null;
   try {
-    ai = getAI();
+    ai = getAI(aiTaskFor(purpose));
     const data = await fn(ai, (u) => (usage = u));
     if (usage) await recordUsage(usage, { purpose, provider: ai.name, nodeId, sessionId, outcome: "done" });
     return { ok: true, data };

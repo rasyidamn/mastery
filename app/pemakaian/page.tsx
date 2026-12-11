@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { DailyChart } from "@/components/usage/daily-chart";
-import { PROVIDER_LABELS, type ProviderName } from "@/lib/ai/config";
+import { getAITaskModels } from "@/lib/ai";
+import { AI_TASK_LABELS, PROVIDER_LABELS, taskModelEnv, type ProviderName } from "@/lib/ai/config";
 import { formatTokens, formatUsd } from "@/lib/ai/pricing";
 import { getUsageSummary, PURPOSE_LABELS, type UsageBucket } from "@/server/queries/usage";
 
@@ -16,6 +17,7 @@ const tokens = (b: UsageBucket) => b.inputTokens + b.outputTokens + b.cacheReadT
 export default async function UsagePage() {
   const s = await getUsageSummary();
   const hasData = s.monthly.length > 0;
+  const taskModels = getAITaskModels();
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
@@ -33,6 +35,21 @@ export default async function UsagePage() {
           detail={`${formatTokens(s.thisMonth.cacheReadTokens)} dibaca dari cache`}
         />
       </div>
+
+      {taskModels && (
+        <Table
+          title="Model per pekerjaan"
+          head={["Pekerjaan", "Model", "Effort"]}
+          rows={taskModels.map((t) => [
+            <span key="t">
+              <span className="block">{AI_TASK_LABELS[t.task]}</span>
+              <span className="block font-mono text-xs text-muted-foreground">{taskModelEnv(t.task)}</span>
+            </span>,
+            <span key="m" className="font-mono text-xs">{t.model}</span>,
+            t.effort ?? "–",
+          ])}
+        />
+      )}
 
       {!hasData ? (
         <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">

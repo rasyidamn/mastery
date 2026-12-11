@@ -32,7 +32,7 @@ export default async function StartTestPage({ params, searchParams }: PageProps<
   const open = await getOpenTest(node.id);
   if (open) redirect(`/uji/${open.id}`);
 
-  const status = getAIStatus();
+  const status = getAIStatus("uji");
   const numbered = node.outcomes.map((o, i) => ({ ...o, number: i + 1 }));
   const tested = outcomesToTest(numbered);
   const retestAll = tested.length === numbered.length && numbered.every((o) => o.status === "lulus");

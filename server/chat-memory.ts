@@ -8,7 +8,7 @@ import { SESSION_SUMMARY_SYSTEM, sessionSummaryPrompt, sessionSummarySchema } fr
 import { messagesToCompact } from "@/lib/chat-compaction";
 import { loadHistory } from "@/server/chat-service";
 import { db, schema } from "@/server/db";
-import { recordUsage } from "@/server/usage";
+import { aiTaskFor, recordUsage } from "@/server/usage";
 
 const { chatSessions, messages, messageAttachments } = schema;
 
@@ -69,7 +69,7 @@ async function summarize(
   let ai: AIProvider | null = null;
   let usage: AIUsage | null = null;
   try {
-    ai = getAI();
+    ai = getAI(aiTaskFor("ringkasan"));
     const out = await ai.chatJSON(
       [{ role: "user", content: sessionSummaryPrompt(previous, transcript) }],
       SESSION_SUMMARY_SYSTEM,

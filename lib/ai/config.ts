@@ -21,6 +21,24 @@ export const PROVIDER_LABELS: Record<ProviderName, string> = {
 export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type EffortLevel = (typeof EFFORT_LEVELS)[number];
 
+/**
+ * Jenis pekerjaan AI. Masing-masing boleh memakai model & effort sendiri lewat AI_MODEL_<PEKERJAAN> dan
+ * AI_EFFORT_<PEKERJAAN> (mis. AI_MODEL_UJI); yang kosong memakai AI_MODEL / AI_EFFORT. Provider tetap satu.
+ */
+export const AI_TASKS = ["tutor", "uji", "review", "catatan", "perancang"] as const;
+export type AITask = (typeof AI_TASKS)[number];
+
+export const AI_TASK_LABELS: Record<AITask, string> = {
+  tutor: "Tutor",
+  uji: "Uji akhir",
+  review: "Review berkala",
+  catatan: "Catatan & ringkasan",
+  perancang: "Perancang roadmap",
+};
+
+export const taskModelEnv = (task: AITask) => `AI_MODEL_${task.toUpperCase()}`;
+export const taskEffortEnv = (task: AITask) => `AI_EFFORT_${task.toUpperCase()}`;
+
 /** Model bawaan untuk provider anthropic bila AI_MODEL kosong. */
 export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5";
 
@@ -72,6 +90,20 @@ const intWithDefault = (name: string, fallback: number, min: number, max: number
         .max(max, `${name} maksimal ${max}`),
     );
 
+const effortSchema = (name: string) =>
+  optional.pipe(z.enum(EFFORT_LEVELS, { error: `${name} harus salah satu dari: ${EFFORT_LEVELS.join(", ")}` }).optional());
+
+/** Model & effort per pekerjaan (semuanya opsional). */
+const taskSchema = z.object(
+  Object.fromEntries(
+    AI_TASKS.flatMap((t) => [
+      [taskModelEnv(t), optional],
+      [taskEffortEnv(t), effortSchema(taskEffortEnv(t))],
+    ]),
+  ) as Record<string, typeof optional>,
+);
+type TaskOverrides = Record<string, string | undefined>;
+
 const envSchema = z
   .object({
     AI_PROVIDER: z
@@ -80,9 +112,7 @@ const envSchema = z
       .min(1, "AI_PROVIDER belum diisi")
       .pipe(z.enum(AI_PROVIDERS, { error: `AI_PROVIDER tidak dikenal. Pilihan: ${AI_PROVIDERS.join(", ")}` })),
     AI_MODEL: optional,
-    AI_EFFORT: optional.pipe(
-      z.enum(EFFORT_LEVELS, { error: `AI_EFFORT harus salah satu dari: ${EFFORT_LEVELS.join(", ")}` }).optional(),
-    ),
+    AI_EFFORT: effortSchema("AI_EFFORT"),
     AI_TIMEOUT_MS: intWithDefault("AI_TIMEOUT_MS", 300_000, 1000, 900_000),
     AI_MAX_TOKENS: intWithDefault("AI_MAX_TOKENS", 32_000, 1024, 128_000),
     ANTHROPIC_API_KEY: optional,
@@ -150,66 +180,74 @@ export type AIConfig =
 
 export type AIConfigResult = { ok: true; config: AIConfig } | { ok: false; provider: string | null; errors: string[] };
 
-export function readAIConfig(source: Record<string, string | undefined> = process.env): AIConfigResult {
+/**
+ * Baca konfigurasi AI dari env. Dengan `task`, AI_MODEL_<TASK> / AI_EFFORT_<TASK> (bila diisi)
+ * menggantikan AI_MODEL / AI_EFFORT untuk pekerjaan itu.
+ */
+export function readAIConfig(source: Record<string, string | undefined> = process.env, task?: AITask): AIConfigResult {
   const parsed = envSchema.safeParse(source);
-  if (!parsed.success) {
+  const tasks = taskSchema.safeParse(source);
+  if (!parsed.success || !tasks.success) {
+    const issues = [...(parsed.error?.issues ?? []), ...(tasks.error?.issues ?? [])];
     return {
       ok: false,
       provider: source.AI_PROVIDER?.trim() || null,
-      errors: [...new Set(parsed.error.issues.map((i) => i.message))],
+      errors: [...new Set(issues.map((i) => i.message))],
     };
   }
-  const env = parsed.data;
+  const config = buildConfig(parsed.data);
+  return { ok: true, config: task ? withTask(config, tasks.data as TaskOverrides, task) : config };
+}
+
+/** Terapkan model/effort khusus pekerjaan. Effort tidak berlaku untuk claude-cli. */
+function withTask(config: AIConfig, overrides: TaskOverrides, task: AITask): AIConfig {
+  const model = overrides[taskModelEnv(task)];
+  const effort = overrides[taskEffortEnv(task)] as EffortLevel | undefined;
+  let out = config;
+  if (model) out = { ...out, model } as AIConfig;
+  if (effort && out.provider !== "claude-cli") out = { ...out, effort } as AIConfig;
+  return out;
+}
+
+function buildConfig(env: z.infer<typeof envSchema>): AIConfig {
   const base = { timeoutMs: env.AI_TIMEOUT_MS, maxTokens: env.AI_MAX_TOKENS };
   const effort = env.AI_EFFORT ?? null;
   // Semua field wajib sudah dicek di superRefine, jadi "!" aman di bawah.
   switch (env.AI_PROVIDER) {
     case "claude-cli":
-      return { ok: true, config: { provider: "claude-cli", model: env.AI_MODEL ?? null, timeoutMs: env.AI_TIMEOUT_MS } };
+      return { provider: "claude-cli", model: env.AI_MODEL ?? null, timeoutMs: env.AI_TIMEOUT_MS };
     case "anthropic":
       return {
-        ok: true,
-        config: {
-          provider: "anthropic",
-          model: env.AI_MODEL ?? DEFAULT_ANTHROPIC_MODEL,
-          apiKey: env.ANTHROPIC_API_KEY ?? null,
-          // Tutor adalah percakapan: "medium" cukup dan menghemat biaya. Naikkan bila penjelasan terasa dangkal.
-          effort: effort ?? "medium",
-          ...base,
-        },
+        provider: "anthropic",
+        model: env.AI_MODEL ?? DEFAULT_ANTHROPIC_MODEL,
+        apiKey: env.ANTHROPIC_API_KEY ?? null,
+        // Tutor adalah percakapan: "medium" cukup dan menghemat biaya. Naikkan bila penjelasan terasa dangkal.
+        effort: effort ?? "medium",
+        ...base,
       };
     case "openai":
-      return { ok: true, config: { provider: "openai", model: env.AI_MODEL!, apiKey: env.OPENAI_API_KEY!, effort, ...base } };
+      return { provider: "openai", model: env.AI_MODEL!, apiKey: env.OPENAI_API_KEY!, effort, ...base };
     case "gemini":
-      return {
-        ok: true,
-        config: { provider: "gemini", model: env.AI_MODEL!, apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY!, effort, ...base },
-      };
+      return { provider: "gemini", model: env.AI_MODEL!, apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY!, effort, ...base };
     case "azure-openai":
       return {
-        ok: true,
-        config: {
-          provider: "azure-openai",
-          // Untuk Azure, nama deployment dipakai sebagai nama model.
-          model: env.AZURE_OPENAI_DEPLOYMENT!,
-          apiKey: env.AZURE_OPENAI_API_KEY!,
-          resourceName: env.AZURE_OPENAI_RESOURCE_NAME!,
-          effort,
-          ...base,
-        },
+        provider: "azure-openai",
+        // Untuk Azure, nama deployment dipakai sebagai nama model (AI_MODEL_<PEKERJAAN> = nama deployment lain).
+        model: env.AZURE_OPENAI_DEPLOYMENT!,
+        apiKey: env.AZURE_OPENAI_API_KEY!,
+        resourceName: env.AZURE_OPENAI_RESOURCE_NAME!,
+        effort,
+        ...base,
       };
     case "openai-compatible":
       return {
-        ok: true,
-        config: {
-          provider: "openai-compatible",
-          model: env.AI_MODEL!,
-          baseURL: env.OPENAI_COMPATIBLE_BASE_URL!,
-          apiKey: env.OPENAI_COMPATIBLE_API_KEY ?? null,
-          sessionHeader: env.OPENAI_COMPATIBLE_SESSION_HEADER ?? null,
-          effort,
-          ...base,
-        },
+        provider: "openai-compatible",
+        model: env.AI_MODEL!,
+        baseURL: env.OPENAI_COMPATIBLE_BASE_URL!,
+        apiKey: env.OPENAI_COMPATIBLE_API_KEY ?? null,
+        sessionHeader: env.OPENAI_COMPATIBLE_SESSION_HEADER ?? null,
+        effort,
+        ...base,
       };
   }
 }

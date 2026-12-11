@@ -31,7 +31,7 @@ const SUGGESTIONS: Suggestion[] = [
 
 /** Pembuat roadmap AI (SPEC §4): wawancara dimulai di sini; setelah pesan pertama URL menjadi /perancang/<id>. */
 export default function NewRoadmapPage() {
-  const status = getAIStatus();
+  const status = getAIStatus("perancang");
   return (
     <ChatShell header={<h1 className="text-sm font-medium sm:text-base">Roadmap baru</h1>}>
       <ChatView
