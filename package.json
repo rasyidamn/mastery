@@ -23,6 +23,8 @@
     "@ai-sdk/openai": "^4.0.133",
     "@ai-sdk/openai-compatible": "^3.0.103",
     "@anthropic-ai/sdk": "^1.19.0",
+    "@neon/config": "^1.14.20",
+    "@neon/env": "^2.1.23",
     "ai": "^7.1.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

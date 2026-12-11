@@ -8,7 +8,8 @@ export async function registerNode() {
   if (process.env.MIGRATE_ON_START === "1" && process.env.DATABASE_URL) {
     const { runMigrations } = await import("./server/migrate");
     try {
-      const applied = await runMigrations(process.env.DATABASE_URL);
+      // Neon: migrasi lewat koneksi langsung (DATABASE_URL_UNPOOLED), aplikasi lewat pooler (DATABASE_URL).
+      const applied = await runMigrations(process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL);
       console.log(`[Mastery] Migrasi database selesai (${applied}).`);
     } catch (err) {
       console.error("[Mastery] Migrasi database gagal; server dihentikan.", err);

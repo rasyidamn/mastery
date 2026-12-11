@@ -1,13 +1,33 @@
-# Produksi di VPS (lihat DEPLOY.md). Jalankan: docker compose -f docker-compose.prod.yml up -d --build
+# Produksi di VPS (lihat DEPLOY.md). Image dibangun di GitHub Actions (atau laptop), BUKAN di VPS:
+# `next build` butuh RAM jauh lebih besar dari VPS 1 GB.
+#   docker compose -f docker-compose.prod.yml pull && docker compose -f docker-compose.prod.yml up -d
 # Aplikasi hanya mendengar di 127.0.0.1:3001; akses dari luar lewat `tailscale serve` (SPEC §12).
+#
+# Database, pilih salah satu di .env:
+#   - Postgres di VPS ini : COMPOSE_PROFILES=localdb dan POSTGRES_PASSWORD=<acak>
+#   - Neon / Supabase     : DATABASE_URL=postgres://...?sslmode=require (tanpa COMPOSE_PROFILES)
 services:
   db:
     image: postgres:17
+    profiles: ["localdb"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: mastery
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: mastery
+    # Disetel hemat untuk VPS 1 GB dan satu pengguna (bawaan Postgres: 128MB buffer, 100 koneksi).
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=192MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=20
     volumes:
       - mastery-pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -17,15 +37,19 @@ services:
       retries: 10
 
   app:
-    build: .
-    image: mastery-app
+    image: ${MASTERY_IMAGE:-ghcr.io/rasyidamn/mastery:latest}
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
+        # Tanpa profil localdb (database di Neon/Supabase), service db tidak dijalankan.
+        required: false
     env_file: .env
     environment:
-      DATABASE_URL: postgres://mastery:${POSTGRES_PASSWORD}@db:5432/mastery
+      # DATABASE_URL dari .env (Neon/Supabase); bila kosong, memakai Postgres lokal (profil localdb).
+      DATABASE_URL: ${DATABASE_URL:-postgres://mastery:${POSTGRES_PASSWORD:-}@db:5432/mastery}
+      # Batasi heap Node supaya app + Postgres + sistem muat di RAM 1 GB.
+      NODE_OPTIONS: --max-old-space-size=384
     ports:
       - "127.0.0.1:3001:3000"
     # Beri waktu jawaban AI yang sedang mengalir untuk selesai saat container dihentikan.
