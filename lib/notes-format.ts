@@ -1,19 +1,19 @@
-/** Format catatan node sebagai teks (untuk konteks AI). Bagian diurutkan: capaian 1..n, lalu Umum. */
+/** Catatan node sebagai teks (untuk konteks AI), urut sesuai input. */
 export type NoteForText = {
-  number: number;
   title: string;
+  /** Nomor capaian (1-based), null = umum. */
+  number: number | null;
   content: string;
-  aiAdditions: string | null;
 };
 
-export function notesToText(sections: NoteForText[]): string {
-  return sections
-    .filter((s) => s.content.trim() || s.aiAdditions?.trim())
-    .map((s) => [`### ${s.title}`, s.content.trim(), s.aiAdditions?.trim() ?? ""].filter(Boolean).join("\n\n"))
+export function notesToText(notes: NoteForText[]): string {
+  return notes
+    .filter((n) => n.content.trim())
+    .map((n) => `### ${n.title.trim() || "Catatan"}${n.number ? ` (Capaian ${n.number})` : ""}\n\n${n.content.trim()}`)
     .join("\n\n");
 }
 
-/** Judul bagian catatan: "Capaian 2: …" atau "Umum". */
-export function sectionTitle(number: number, statement?: string): string {
-  return number === 0 ? "Umum" : `Capaian ${number}${statement ? `: ${statement}` : ""}`;
+/** Nomor capaian usulan AI yang valid (1..count), selain itu null (umum). */
+export function validOutcomeNumber(n: number, count: number): number | null {
+  return Number.isInteger(n) && n >= 1 && n <= count ? n : null;
 }

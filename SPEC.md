@@ -121,7 +121,7 @@ Setiap chat **terikat ke satu node**. AI tutor sudah tahu konteksnya: judul node
 | **Materi** | Dijelaskan per capaian, potongan kecil, dengan contoh nyata. Setiap potongan diakhiri satu pertanyaan terbuka (cek pemahaman), dan AI tidak lanjut sebelum dijawab. Jika salah, AI menjelaskan ulang dengan cara lain. |
 | **Latihan** | Soal praktik sesuai node. Pelajar bisa menempel jawaban, kode, atau hasil perintah untuk diperiksa. |
 | **Uji akhir** | Minimal satu pertanyaan/soal per capaian, sesuai level Bloom-nya, **tanpa petunjuk**. |
-| **Kesimpulan** | AI memperbarui catatan node, menyebutkan capaian yang belum lulus, dan langkah berikutnya. |
+| **Kesimpulan** | AI menyebutkan capaian yang belum lulus dan langkah berikutnya. Pelajar menyimpan bagian penting jawaban tutor sebagai catatan (bagian 8). |
 
 Aturan tambahan:
 - Alur ini pedoman, bukan kunci. Pelajar boleh bertanya di luar alur, minta mundur, atau minta langsung uji.
@@ -169,15 +169,16 @@ Aturan tambahan:
 ## 8. Catatan per node
 
 - Setiap node punya **catatannya sendiri**. Tidak ada satu catatan besar.
-- Isi catatan dalam satu node dibagi menjadi:
-  - **satu bagian untuk tiap capaian**: inti konsep, contoh, perintah/rumus penting,
-  - **Kesalahan yang pernah dibuat**: miskonsepsi pelajar beserta koreksinya, masing-masing berstatus
-    **aktif** atau **teratasi** (lihat bagian 9),
-  - **Umum** (opsional): hal lain yang penting.
-- Catatan dibuat dan diperbarui AI di akhir sesi, ditulis ringkas untuk dibaca ulang.
-- Pelajar bisa mengedit catatan. **Bagian yang sudah diedit pelajar tidak boleh ditimpa AI**; AI hanya boleh menambahkan di bawahnya.
+- Catatan dibuat oleh pelajar: di sesi belajar, pelajar **memblok bagian jawaban tutor** lalu menekan
+  *Jadikan catatan*. AI merapikan dan mengembangkan potongan itu (tanpa melebar ke topik lain) menjadi
+  **satu catatan** berjudul, dikaitkan ke capaian yang paling cocok bila ada. Satu blok = satu catatan;
+  AI tidak pernah menulis ulang catatan yang sudah ada.
+- Teks asli yang diblok ikut disimpan. Pelajar bisa mengedit judul dan isi, atau menghapus catatan.
+- Node juga menampilkan **Kesalahan yang pernah dibuat**: miskonsepsi pelajar beserta koreksinya, masing-masing
+  berstatus **aktif** atau **teratasi** (lihat bagian 9).
 - Catatan juga dipakai sebagai "ingatan" AI di sesi berikutnya dan di node yang menjadikan node ini prasyarat.
-- Ada **halaman indeks catatan** berisi daftar tautan ke catatan setiap node, dikelompokkan per roadmap dan fase. Isinya tetap terpisah per node.
+- **Menu Catatan bertingkat**: daftar roadmap → node yang punya catatan (per fase) → catatan di halaman node.
+  Node tanpa catatan tidak ditampilkan.
 
 ---
 
@@ -185,7 +186,7 @@ Aturan tambahan:
 
 Kelemahan **tidak dicatat terpisah**: tempatnya di bagian "Kesalahan yang pernah dibuat" pada catatan node (bagian 8).
 
-- Saat pelajar keliru secara konsep, AI menambahkannya sebagai kesalahan berstatus **aktif**.
+- Kesalahan dicatat dari **uji akhir** dan **review**, yaitu saat jawaban pelajar dinilai, sebagai kesalahan berstatus **aktif**.
 - AI memprioritaskan kesalahan aktif saat menyusun pertanyaan berikutnya.
 - Jika kesalahan terbukti teratasi (dijawab benar tanpa petunjuk), statusnya menjadi **teratasi** beserta buktinya.
 
@@ -208,8 +209,8 @@ Kelemahan **tidak dicatat terpisah**: tempatnya di bagian "Kesalahan yang pernah
 | **Pembuat roadmap** | Chat wawancara dengan AI, tampilan kerangka, lalu tombol rinci dan aktifkan. |
 | **Roadmap** | Fase dan node dengan warna status (abu: belum mulai, biru: sedang dipelajari, hijau: dikuasai, oranye: perlu diulang, gembok: terkunci), jumlah capaian lulus, pilihan mode berurutan/bebas. |
 | **Editor roadmap** | Mengubah fase, node, prasyarat, capaian, dan kriteria lulus. |
-| **Halaman node** | Chat tutor + panel capaian (dengan bukti penilaian), catatan, dan kesalahan yang masih aktif. Panel ikut berubah langsung saat capaian lulus atau catatan diperbarui. Tombol cepat: "Mulai uji akhir", "Beri petunjuk", "Jelaskan dengan cara lain". |
-| **Indeks catatan** | Tautan ke catatan semua node. |
+| **Halaman node** | Chat tutor + panel capaian (dengan bukti penilaian), catatan, dan kesalahan yang masih aktif. Panel ikut berubah langsung saat capaian lulus atau catatan ditambah. Tombol cepat: "Mulai uji akhir", "Beri petunjuk", "Jelaskan dengan cara lain". |
+| **Menu catatan** | Bertingkat: roadmap → node yang punya catatan → catatan. |
 | **Pemakaian** | Ringkasan pemakaian AI (perkiraan biaya) per hari/bulan. |
 
 Tampilan harus nyaman dipakai di **HP** maupun laptop. Jawaban AI muncul bertahap (streaming), seperti di Claude.
@@ -245,7 +246,7 @@ Acuannya adalah chat di aplikasi **FixLog** (github.com/rasyidamn/fix-log), yang
    sebelum ada uji akhir).
 2. **Chat tutor**: belajar di sebuah node dengan jawaban bertahap; riwayat tersimpan. Pemakaian AI (token) **dicatat
    sejak tahap ini**, walau halaman Pemakaian baru ada di tahap 5.
-3. **Hasil belajar**: uji akhir mengubah status capaian dan node; catatan per node dan kelemahan tercatat otomatis.
+3. **Hasil belajar**: uji akhir mengubah status capaian dan node; kelemahan tercatat otomatis dari uji.
 4. **Pembuat roadmap AI**: dari wawancara sampai roadmap siap ditinjau. Sebelum tahap ini selesai, roadmap bisa dibuat
    di luar aplikasi lalu diimpor.
 5. **Editor & pelengkap**: edit roadmap, indeks catatan, riwayat bukti penilaian, halaman pemakaian.

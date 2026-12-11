@@ -79,7 +79,10 @@ export const MessageItem = memo(function MessageItem({
     <div className="group flex gap-3 sm:gap-4" data-role="assistant">
       <AssistantAvatar className="mt-0.5" />
       <div className="min-w-0 flex-1 space-y-2">
-        <Markdown text={message.content} />
+        {/* Penanda untuk "Jadikan catatan" (components/notes/selection-note.tsx); hanya pesan yang sudah tersimpan. */}
+        <div data-note-message={message.id.startsWith("temp-") ? undefined : message.id}>
+          <Markdown text={message.content} />
+        </div>
         <div
           className={cn(
             "-ml-1.5 flex flex-wrap items-center gap-0.5 text-xs text-muted-foreground transition-opacity",

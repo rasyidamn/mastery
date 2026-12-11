@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { ChatMessage } from "@/lib/ai";
 import type { TutorMemory } from "@/lib/ai/prompts";
-import { notesToText, sectionTitle } from "@/lib/notes-format";
+import { notesToText } from "@/lib/notes-format";
 import {
   detectImageType,
   isImageMediaType,
@@ -154,21 +154,12 @@ export async function loadTutorMemory(roadmap: RoadmapDetail, node: NodeView): P
     ),
     loadNotesForNodes(node.prerequisiteIds),
   ]);
-  const notes = notesToText(
-    memory.sections.map((s) => ({
-      number: s.number,
-      title: sectionTitle(s.number, node.outcomes[s.number - 1]?.statement),
-      content: s.content,
-      aiAdditions: s.aiAdditions,
-    })),
-  );
+  const notes = notesToText(memory.notes);
   const prerequisiteNotes = node.prerequisiteIds
     .map((id) => {
-      const text = prereqRows
-        .filter((r) => r.nodeId === id)
-        .map((r) => [r.content, r.aiAdditions].filter(Boolean).join("\n\n"))
-        .join("\n\n")
-        .trim();
+      const text = notesToText(
+        prereqRows.filter((r) => r.nodeId === id).map((r) => ({ title: r.title, number: null, content: r.content })),
+      );
       return { title: roadmap.nodesById[id]?.title ?? "", notes: text.slice(0, MAX_PREREQ_NOTES_CHARS) };
     })
     .filter((p) => p.title && p.notes);

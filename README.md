@@ -88,9 +88,10 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
     Aplikasi yang memutuskan (`lib/roadmap/test-rules.ts`): kosong / memakai petunjuk = tidak lulus; hasil
     terbaru berlaku; semua lulus → *Dikuasai*; pernah dikuasai lalu gagal → *Perlu diulang*; selain itu
     *Sedang dipelajari*. Soal, jawaban, petunjuk, dan umpan balik disimpan sebagai bukti.
-- **Catatan per node:** satu bagian per capaian + *Umum*. Tombol *Perbarui catatan* di sesi merangkum sesi ke
-  catatan. Bagian yang diedit pelajar tidak ditimpa; tulisan AI berikutnya muncul sebagai *Tambahan AI*.
-- **Kesalahan yang pernah dibuat:** dicatat dari sesi (saat perbarui catatan) dan dari uji akhir, berstatus
+- **Catatan per node:** blok bagian jawaban tutor di sesi, lalu tekan *Jadikan catatan*
+  (`components/notes/selection-note.tsx`). AI merapikan dan mengembangkan potongan itu menjadi satu catatan berjudul,
+  dikaitkan ke capaian bila cocok. Satu blok = satu catatan; bisa diedit atau dihapus di halaman node.
+- **Kesalahan yang pernah dibuat:** dicatat dari uji akhir dan review, berstatus
   *aktif* atau *teratasi* (dengan bukti jawaban benar tanpa petunjuk).
 - **Pembuat roadmap AI (tahap 4):** *Roadmap baru* (`/roadmap/baru` → `/perancang/[id]`).
   1. Wawancara dengan AI perancang kurikulum (tujuan, level awal, waktu, konteks, sarana praktik).
@@ -104,13 +105,14 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
 - **Edit roadmap aktif (tahap 5):** tombol *Edit* di halaman roadmap (`/roadmap/[id]/edit`), editor yang sama
   dengan tinjau draf. Node & capaian dicocokkan lewat id, jadi mengubah judul, key, urutan, fase, atau prasyarat
   tidak menghapus progres. Sebelum menyimpan, dampaknya ditampilkan dan harus dikonfirmasi:
-  - node/capaian yang dihapus ikut menghapus sesi, uji, dan catatannya;
+  - node yang dihapus ikut menghapus sesi, uji, dan catatannya; capaian yang dihapus ikut menghapus bukti ujinya
+    (catatannya tetap, menjadi catatan umum);
   - capaian *Lulus* yang pernyataan, Bloom, atau kriterianya diubah kembali *Belum*;
   - status node yang capaiannya berubah dihitung ulang (node *Belum mulai* tetap) dan dicatat di riwayat status.
 - **Chat panjang (tahap 6):** bila riwayat yang belum diringkas melebihi ±80 ribu karakter, pesan lama
   diringkas AI (`lib/chat-compaction.ts`, `server/chat-memory.ts`) dan disimpan di sesi. AI menerima ringkasan
-  + ±30 ribu karakter pesan terbaru utuh; tampilan chat tetap memuat semua pesan. Perbarui catatan dan pembuat
-  roadmap juga memakai ringkasan ini. Bila peringkasan gagal, seluruh riwayat dikirim seperti biasa.
+  + ±30 ribu karakter pesan terbaru utuh; tampilan chat tetap memuat semua pesan. Pembuat roadmap juga memakai
+  ringkasan ini. Bila peringkasan gagal, seluruh riwayat dikirim seperti biasa.
 - **Cadangan (tahap 6):** `./scripts/backup.sh` (pg_dump + rotasi 14, opsional salin lewat rclone) dan
   `./scripts/restore.sh <berkas>`. Lihat DEPLOY.md untuk cron.
 - **Mengulang materi (tahap 7, `/review`):** node yang menjadi *Dikuasai* dijadwalkan review 14 hari kemudian
@@ -122,7 +124,8 @@ perangkat lain lewat Tailscale (`100.x.x.x`) atau LAN.
     pertanyaan baru besok (satu review per node per hari).
   - Node *Perlu diulang* yang punya capaian belum lulus diarahkan ke uji akhir, bukan review.
   - Gagal uji akhir pada node dikuasai juga membuatnya *Perlu diulang* (aturan tahap 3).
-- **Catatan** (`/catatan`): indeks catatan semua node per roadmap & fase, dengan jumlah kesalahan aktif.
+- **Catatan** (`/catatan` → `/catatan/[roadmapId]` → node): daftar roadmap, lalu node yang punya catatan per fase
+  (dengan jumlah kesalahan aktif), lalu catatannya di halaman node.
 - **Riwayat uji** (`/bukti`): semua uji akhir yang sudah dinilai, menuju halaman bukti `/uji/[id]`.
 - **Pemakaian** (`/pemakaian`): biaya per hari (30 hari), per bulan, per kegunaan, dan per model. Biaya =
   biaya yang dilaporkan provider (Claude Code CLI) atau perkiraan dari token × tarif di `lib/ai/pricing.ts`
@@ -187,7 +190,7 @@ components/test/      # form uji akhir
 components/planner/   # panel kerangka, tombol langkah pembuat roadmap
 components/usage/     # grafik biaya harian
 components/review/    # kartu pertanyaan review, tombol siapkan pertanyaan
-components/notes/     # editor catatan, tombol perbarui catatan
+components/notes/     # kartu catatan, tombol "Jadikan catatan" dari teks yang diblok
 components/roadmap/   # kartu node, status, mode, ekspor/impor, dialog ubah status, editor roadmap
 lib/ai/               # provider AI (Claude API / Claude Code CLI), error Indonesia, prompt tutor
 components/ui/        # shadcn (disalin dari FixLog)
@@ -198,7 +201,7 @@ server/actions/       # Server Actions (mutasi)
 server/roadmap-store.ts  # operasi tulis yang dipakai actions & script
 server/chat-service.ts   # aturan chat: node terkunci, mulai belajar, riwayat, ingatan tutor
 server/test-service.ts   # uji akhir: susun soal, petunjuk, penilaian, perubahan status
-server/notes-service.ts  # catatan node & kesalahan dari sesi
+server/notes-service.ts  # catatan dari teks jawaban tutor yang diblok
 server/chat-turn.ts      # bagian bersama route streaming chat (giliran user, stream NDJSON, Stop)
 server/planner-service.ts  # pembuat roadmap: kerangka, perincian, simpan draf, aktifkan
 server/usage.ts          # pencatatan pemakaian AI per kegunaan (tutor, uji_*, catatan, perancang_*)

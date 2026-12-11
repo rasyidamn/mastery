@@ -1,20 +1,22 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 
 import type { MistakeSource, MistakeStatus } from "@/lib/roadmap/constants";
 import { db, schema } from "@/server/db";
 
-const { noteSections, mistakes } = schema;
+const { notes, mistakes } = schema;
 
-export type NoteSectionView = {
+export type NoteView = {
   id: string;
   outcomeId: string | null;
-  /** Nomor capaian (1-based), 0 = Umum. */
-  number: number;
+  /** Nomor capaian (1-based), null = umum. */
+  number: number | null;
+  title: string;
   content: string;
-  aiAdditions: string | null;
-  editedByUser: boolean;
+  excerpt: string;
+  sessionId: string | null;
+  createdAt: Date;
   updatedAt: Date;
 };
 
@@ -33,7 +35,7 @@ export type MistakeView = {
   createdAt: Date;
 };
 
-export type NodeMemory = { sections: NoteSectionView[]; mistakes: MistakeView[] };
+export type NodeMemory = { notes: NoteView[]; mistakes: MistakeView[] };
 
 /**
  * Catatan & kesalahan sebuah node. `outcomeIds` = id capaian node berurutan (untuk nomor capaian).
@@ -41,23 +43,22 @@ export type NodeMemory = { sections: NoteSectionView[]; mistakes: MistakeView[] 
  */
 export async function loadNodeMemory(nodeId: string, outcomeIds: string[]): Promise<NodeMemory> {
   const numberOf = (id: string | null) => (id ? outcomeIds.indexOf(id) + 1 || null : null);
-  const [sectionRows, mistakeRows] = await Promise.all([
-    db.select().from(noteSections).where(eq(noteSections.nodeId, nodeId)),
+  const [noteRows, mistakeRows] = await Promise.all([
+    db.select().from(notes).where(eq(notes.nodeId, nodeId)).orderBy(asc(notes.createdAt)),
     db.select().from(mistakes).where(eq(mistakes.nodeId, nodeId)).orderBy(asc(mistakes.status), desc(mistakes.createdAt)),
   ]);
-  const sections = sectionRows
-    .map((s) => ({
-      id: s.id,
-      outcomeId: s.outcomeId,
-      number: numberOf(s.outcomeId) ?? 0,
-      content: s.content,
-      aiAdditions: s.aiAdditions,
-      editedByUser: s.editedByUser,
-      updatedAt: s.updatedAt,
-    }))
-    .sort((a, b) => (a.number || 99) - (b.number || 99));
   return {
-    sections,
+    notes: noteRows.map((n) => ({
+      id: n.id,
+      outcomeId: n.outcomeId,
+      number: numberOf(n.outcomeId),
+      title: n.title,
+      content: n.content,
+      excerpt: n.excerpt,
+      sessionId: n.sessionId,
+      createdAt: n.createdAt,
+      updatedAt: n.updatedAt,
+    })),
     mistakes: mistakeRows.map((m) => ({
       id: m.id,
       outcomeId: m.outcomeId,
@@ -79,7 +80,8 @@ export async function loadNodeMemory(nodeId: string, outcomeIds: string[]): Prom
 export async function loadNotesForNodes(nodeIds: string[]) {
   if (!nodeIds.length) return [];
   return db
-    .select({ nodeId: noteSections.nodeId, content: noteSections.content, aiAdditions: noteSections.aiAdditions })
-    .from(noteSections)
-    .where(and(inArray(noteSections.nodeId, nodeIds)));
+    .select({ nodeId: notes.nodeId, title: notes.title, content: notes.content })
+    .from(notes)
+    .where(inArray(notes.nodeId, nodeIds))
+    .orderBy(asc(notes.createdAt));
 }

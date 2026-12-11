@@ -8,6 +8,7 @@ import { toast } from "sonner";
 
 import { Composer } from "@/components/chat/composer";
 import { AssistantAvatar, MessageItem, StreamingMessage } from "@/components/chat/message-item";
+import { SelectionNote } from "@/components/notes/selection-note";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { MAX_IMAGES_PER_MESSAGE } from "@/lib/attachments";
@@ -473,6 +474,7 @@ export function ChatView({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
+      {kind === "tutor" && chatId ? <SelectionNote sessionId={chatId} /> : null}
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl space-y-6 px-4 pt-8 pb-6 md:px-6">
           {aiAlert}

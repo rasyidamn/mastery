@@ -318,6 +318,31 @@ export const noteSections = pgTable(
   (t) => [unique("note_sections_node_outcome_uq").on(t.nodeId, t.outcomeId).nullsNotDistinct()],
 );
 
+/**
+ * Catatan node (SPEC §8): satu catatan per teks jawaban tutor yang diblok pelajar, dirapikan AI.
+ * noteSections di atas adalah format lama; isinya disalin ke sini oleh migrasi 0006 dan tabelnya
+ * dihapus di rilis berikutnya.
+ */
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    // Capaian/sesi/pesan yang dihapus tidak menghapus catatannya.
+    outcomeId: uuid("outcome_id").references(() => outcomes.id, { onDelete: "set null" }),
+    sessionId: uuid("session_id").references(() => chatSessions.id, { onDelete: "set null" }),
+    messageId: uuid("message_id").references(() => messages.id, { onDelete: "set null" }),
+    /** Teks asli yang diblok pelajar (kosong untuk catatan lama). */
+    excerpt: text("excerpt").notNull().default(""),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("notes_node_idx").on(t.nodeId, t.createdAt)],
+);
+
 /** Pertanyaan review singkat untuk node yang perlu diulang (SPEC §10). */
 export const reviewItems = pgTable(
   "review_items",
@@ -401,6 +426,7 @@ export const nodesRelations = relations(nodes, ({ one, many }) => ({
   sessions: many(chatSessions),
   testAttempts: many(testAttempts),
   noteSections: many(noteSections),
+  notes: many(notes),
   mistakes: many(mistakes),
 }));
 
@@ -417,6 +443,11 @@ export const testItemsRelations = relations(testItems, ({ one }) => ({
 export const noteSectionsRelations = relations(noteSections, ({ one }) => ({
   node: one(nodes, { fields: [noteSections.nodeId], references: [nodes.id] }),
   outcome: one(outcomes, { fields: [noteSections.outcomeId], references: [outcomes.id] }),
+}));
+
+export const notesRelations = relations(notes, ({ one }) => ({
+  node: one(nodes, { fields: [notes.nodeId], references: [nodes.id] }),
+  outcome: one(outcomes, { fields: [notes.outcomeId], references: [outcomes.id] }),
 }));
 
 export const mistakesRelations = relations(mistakes, ({ one }) => ({
@@ -467,6 +498,7 @@ export type MessageAttachment = typeof messageAttachments.$inferSelect;
 export type TestAttempt = typeof testAttempts.$inferSelect;
 export type TestItem = typeof testItems.$inferSelect;
 export type NoteSection = typeof noteSections.$inferSelect;
+export type Note = typeof notes.$inferSelect;
 export type Mistake = typeof mistakes.$inferSelect;
 export type RoadmapDraft = typeof roadmapDrafts.$inferSelect;
 export type ReviewItem = typeof reviewItems.$inferSelect;

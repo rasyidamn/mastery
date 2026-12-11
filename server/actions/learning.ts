@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { fail, ok, type ActionResult } from "@/lib/action-result";
-import { saveNoteSection, updateNotesFromSession } from "@/server/notes-service";
+import { createNoteFromExcerpt, deleteNote, updateNote } from "@/server/notes-service";
 import { cancelTest, requestHint, saveAnswer, startTest, submitTest } from "@/server/test-service";
 
 /*
@@ -49,17 +49,26 @@ export async function submitTestAction(attemptId: string, answers: Record<string
   return ok(undefined);
 }
 
-export async function updateNotesAction(
+export async function createNoteAction(
   sessionId: string,
-): Promise<ActionResult<{ nodeId: string; sections: number; newMistakes: number; resolvedMistakes: number }>> {
-  const r = await updateNotesFromSession(sessionId);
+  messageId: string,
+  excerpt: string,
+): Promise<ActionResult<{ id: string; nodeId: string; title: string }>> {
+  const r = await createNoteFromExcerpt(sessionId, messageId, z.string().parse(excerpt));
   if (!r.ok) return fail(r.error);
   refresh();
   return ok(r.data);
 }
 
-export async function saveNoteAction(nodeId: string, outcomeId: string | null, content: string): Promise<ActionResult> {
-  const r = await saveNoteSection(nodeId, outcomeId, z.string().parse(content));
+export async function updateNoteAction(id: string, title: string, content: string): Promise<ActionResult> {
+  const r = await updateNote(id, z.string().parse(title), z.string().parse(content));
+  if (!r.ok) return fail(r.error);
+  refresh();
+  return ok(undefined);
+}
+
+export async function deleteNoteAction(id: string): Promise<ActionResult> {
+  const r = await deleteNote(id);
   if (!r.ok) return fail(r.error);
   refresh();
   return ok(undefined);

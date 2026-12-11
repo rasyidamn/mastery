@@ -1,8 +1,7 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Highlighter } from "lucide-react";
 import Link from "next/link";
 
 import { OutcomesSheet, type OutcomeItem } from "@/components/chat/outcomes-sheet";
-import { UpdateNotesButton } from "@/components/notes/update-notes-button";
 import { StatusBadge } from "@/components/roadmap/status";
 import type { NodeStatus } from "@/lib/roadmap/constants";
 
@@ -14,7 +13,7 @@ export function SessionHeader({
   sessionId,
   hasReply = false,
 }: {
-  /** Sesi tersimpan (tombol Perbarui catatan hanya untuk sesi yang sudah ada). */
+  /** Sesi tersimpan; petunjuk catatan hanya tampil bila tutor sudah menjawab. */
   sessionId?: string;
   hasReply?: boolean;
   node: { id: string; title: string; status: NodeStatus };
@@ -42,7 +41,12 @@ export function SessionHeader({
         <span className="hidden sm:inline-flex">
           <StatusBadge status={node.status} />
         </span>
-        {sessionId ? <UpdateNotesButton sessionId={sessionId} disabled={!hasReply} /> : null}
+        {sessionId && hasReply ? (
+          <span className="hidden items-center gap-1 text-xs text-muted-foreground lg:inline-flex">
+            <Highlighter className="size-3.5" />
+            Blok jawaban tutor untuk menyimpannya sebagai catatan
+          </span>
+        ) : null}
         <OutcomesSheet nodeTitle={node.title} outcomes={outcomes} />
       </div>
     </div>

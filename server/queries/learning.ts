@@ -12,7 +12,7 @@ const isUuid = (id: string) => z.uuid().safeParse(id).success;
 
 export async function getNodeMemory(nodeId: string, outcomeIds: string[]): Promise<NodeMemory> {
   await connection();
-  if (!isUuid(nodeId)) return { sections: [], mistakes: [] };
+  if (!isUuid(nodeId)) return { notes: [], mistakes: [] };
   return loadNodeMemory(nodeId, outcomeIds);
 }
 

@@ -2,61 +2,83 @@ import "server-only";
 
 import { asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { connection } from "next/server";
+import { z } from "zod";
 
 import { db, schema } from "@/server/db";
 
-const { roadmaps, phases, nodes, testAttempts, testItems } = schema;
+const { roadmaps, phases, nodes, notes, testAttempts, testItems } = schema;
 
-export type NotesIndex = {
+export type NoteRoadmap = { id: string; title: string; notes: number; nodes: number; updatedAt: Date | null };
+
+/** Menu Catatan tingkat 1 (SPEC §8): roadmap yang tidak diarsip, dengan jumlah catatan dan node bercatatan. */
+export async function getNoteRoadmaps(): Promise<NoteRoadmap[]> {
+  await connection();
+  const rows = await db
+    .select({
+      id: roadmaps.id,
+      title: roadmaps.title,
+      notes: sql<number>`count(${notes.id})::int`,
+      nodes: sql<number>`count(distinct ${notes.nodeId})::int`,
+      updatedAt: sql<Date | null>`max(${notes.updatedAt})`,
+    })
+    .from(roadmaps)
+    .leftJoin(nodes, eq(nodes.roadmapId, roadmaps.id))
+    .leftJoin(notes, eq(notes.nodeId, nodes.id))
+    .where(ne(roadmaps.state, "arsip"))
+    .groupBy(roadmaps.id)
+    .orderBy(asc(roadmaps.createdAt));
+  return rows.map((r) => ({ ...r, updatedAt: r.updatedAt ? new Date(r.updatedAt) : null }));
+}
+
+export type RoadmapNotes = {
   id: string;
   title: string;
   phases: {
     id: string;
     title: string;
-    nodes: { id: string; title: string; status: schema.Node["status"]; sections: number; updatedAt: Date | null; activeMistakes: number }[];
+    /** Nomor fase (1-based) di roadmap. */
+    number: number;
+    nodes: { id: string; title: string; status: schema.Node["status"]; notes: number; updatedAt: Date; activeMistakes: number }[];
   }[];
-}[];
+};
 
-/** Indeks catatan (SPEC §8, §11): semua node per roadmap & fase, dengan jumlah bagian catatan dan kesalahan aktif. */
-export async function getNotesIndex(): Promise<NotesIndex> {
+/** Menu Catatan tingkat 2: node yang punya catatan saja, per fase. Fase tanpa catatan tidak ikut. */
+export async function getRoadmapNotes(roadmapId: string): Promise<RoadmapNotes | null> {
   await connection();
-  const rows = await db
-    .select({
-      roadmapId: roadmaps.id,
-      roadmapTitle: roadmaps.title,
-      phaseId: phases.id,
-      phaseTitle: phases.title,
-      phasePos: phases.position,
-      nodeId: nodes.id,
-      nodeTitle: nodes.title,
-      nodeStatus: nodes.status,
-      nodePos: nodes.position,
-      sections: sql<number>`(select count(*)::int from note_sections s where s.node_id = ${nodes.id} and (length(trim(s.content)) > 0 or length(trim(coalesce(s.ai_additions, ''))) > 0))`,
-      updatedAt: sql<Date | null>`(select max(s.updated_at) from note_sections s where s.node_id = ${nodes.id})`,
-      activeMistakes: sql<number>`(select count(*)::int from mistakes m where m.node_id = ${nodes.id} and m.status = 'aktif')`,
-    })
-    .from(nodes)
-    .innerJoin(phases, eq(phases.id, nodes.phaseId))
-    .innerJoin(roadmaps, eq(roadmaps.id, nodes.roadmapId))
-    .where(ne(roadmaps.state, "arsip"))
-    .orderBy(asc(roadmaps.createdAt), asc(phases.position), asc(nodes.position));
-
-  const out: NotesIndex = [];
-  for (const r of rows) {
-    let rm = out.find((x) => x.id === r.roadmapId);
-    if (!rm) out.push((rm = { id: r.roadmapId, title: r.roadmapTitle, phases: [] }));
-    let ph = rm.phases.find((x) => x.id === r.phaseId);
-    if (!ph) rm.phases.push((ph = { id: r.phaseId, title: r.phaseTitle, nodes: [] }));
-    ph.nodes.push({
-      id: r.nodeId,
-      title: r.nodeTitle,
-      status: r.nodeStatus,
-      sections: r.sections,
-      updatedAt: r.updatedAt ? new Date(r.updatedAt) : null,
-      activeMistakes: r.activeMistakes,
-    });
-  }
-  return out;
+  if (!z.uuid().safeParse(roadmapId).success) return null;
+  const roadmap = await db.query.roadmaps.findFirst({ where: eq(roadmaps.id, roadmapId), columns: { id: true, title: true } });
+  if (!roadmap) return null;
+  const [phaseRows, nodeRows] = await Promise.all([
+    db.select({ id: phases.id, title: phases.title }).from(phases).where(eq(phases.roadmapId, roadmapId)).orderBy(asc(phases.position)),
+    db
+      .select({
+        id: nodes.id,
+        title: nodes.title,
+        status: nodes.status,
+        phaseId: nodes.phaseId,
+        notes: sql<number>`count(${notes.id})::int`,
+        updatedAt: sql<Date>`max(${notes.updatedAt})`,
+        activeMistakes: sql<number>`(select count(*)::int from mistakes m where m.node_id = ${nodes.id} and m.status = 'aktif')`,
+      })
+      .from(nodes)
+      .innerJoin(notes, eq(notes.nodeId, nodes.id))
+      .where(eq(nodes.roadmapId, roadmapId))
+      .groupBy(nodes.id)
+      .orderBy(asc(nodes.position)),
+  ]);
+  return {
+    ...roadmap,
+    phases: phaseRows
+      .map((p, i) => ({
+        id: p.id,
+        title: p.title,
+        number: i + 1,
+        nodes: nodeRows
+          .filter((n) => n.phaseId === p.id)
+          .map((n) => ({ id: n.id, title: n.title, status: n.status, notes: n.notes, updatedAt: new Date(n.updatedAt), activeMistakes: n.activeMistakes })),
+      }))
+      .filter((p) => p.nodes.length),
+  };
 }
 
 export type EvidenceRow = {

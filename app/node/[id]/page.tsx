@@ -16,7 +16,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { NoteSection } from "@/components/notes/note-section";
+import { NoteCard } from "@/components/notes/note-card";
 import { StatusDialog } from "@/components/roadmap/status-dialog";
 import { LockedBadge, StatusBadge } from "@/components/roadmap/status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { BLOOM_LABELS, NODE_STATUS_LABELS, OUTCOME_STATUS_LABELS } from "@/lib/roadmap/constants";
 import { formatEstimate } from "@/lib/roadmap/display";
-import { sectionTitle } from "@/lib/notes-format";
 import { cn } from "@/lib/utils";
 import { getNodeRoadmapId, getRoadmap, getStatusHistory, type NodeView } from "@/server/queries/roadmaps";
 import { getLatestEvidence, getNodeMemory, getOpenTest, listNodeTests } from "@/server/queries/learning";
@@ -55,7 +54,6 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
     listNodeTests(node.id),
     getOpenTest(node.id),
   ]);
-  const sectionFor = (outcomeId: string | null) => memory.sections.find((s) => s.outcomeId === outcomeId);
   const activeMistakes = memory.mistakes.filter((m) => m.status === "aktif");
   const resolvedMistakes = memory.mistakes.filter((m) => m.status === "teratasi");
 
@@ -258,25 +256,20 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
 
           <section id="catatan" className="scroll-mt-16 space-y-3">
             <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Catatan</h2>
-            <p className="text-sm text-muted-foreground">
-              Diperbarui AI lewat tombol <em>Perbarui catatan</em> di sesi belajar. Bagian yang kamu edit tidak akan ditimpa.
-            </p>
-            {[...node.outcomes.map((o, i) => ({ outcomeId: o.id as string | null, number: i + 1, statement: o.statement })), { outcomeId: null, number: 0, statement: undefined }].map(
-              (sec) => {
-                const note = sectionFor(sec.outcomeId);
-                return (
-                  <NoteSection
-                    key={sec.outcomeId ?? "umum"}
-                    nodeId={node.id}
-                    outcomeId={sec.outcomeId}
-                    title={sectionTitle(sec.number, sec.statement)}
-                    content={note?.content ?? ""}
-                    aiAdditions={note?.aiAdditions ?? null}
-                    editedByUser={note?.editedByUser ?? false}
-                    updatedLabel={note ? formatDateTime(note.updatedAt) : null}
-                  />
-                );
-              },
+            {memory.notes.length ? (
+              memory.notes.map((n) => (
+                <NoteCard
+                  key={n.id}
+                  note={n}
+                  outcomeLabel={n.number ? `Capaian ${n.number}: ${node.outcomes[n.number - 1]?.statement ?? ""}` : null}
+                  updatedLabel={formatDateTime(n.updatedAt)}
+                />
+              ))
+            ) : (
+              <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+                Belum ada catatan. Di sesi belajar, blok bagian jawaban tutor yang ingin kamu simpan, lalu tekan{" "}
+                <em>Jadikan catatan</em>. AI akan merapikannya menjadi catatan di sini.
+              </p>
             )}
           </section>
 
