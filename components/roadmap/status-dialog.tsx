@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, PencilLine } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -12,7 +12,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,8 +21,21 @@ import { setNodeStatusManual } from "@/server/actions/roadmaps";
 
 import { STATUS_STYLES } from "./status";
 
-export function StatusDialog({ nodeId, status }: { nodeId: string; status: NodeStatus }) {
-  const [open, setOpen] = useState(false);
+/**
+ * Dialog ubah status manual (SPEC §7: wajib alasan, tercatat di riwayat). Dikontrol pemanggil
+ * (open/onOpenChange) — dibuka lewat menu "⋯" di halaman node, bukan lewat tombol sendiri.
+ */
+export function StatusDialog({
+  nodeId,
+  status,
+  open,
+  onOpenChange,
+}: {
+  nodeId: string;
+  status: NodeStatus;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const [next, setNext] = useState<NodeStatus>(status);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +47,12 @@ export function StatusDialog({ nodeId, status }: { nodeId: string; status: NodeS
     setError(null);
   };
 
+  const requestChange = (o: boolean) => {
+    if (pending) return;
+    onOpenChange(o);
+    if (o) reset();
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (next === status) return setError("Pilih status yang berbeda dari status sekarang.");
@@ -43,25 +61,12 @@ export function StatusDialog({ nodeId, status }: { nodeId: string; status: NodeS
       const res = await setNodeStatusManual({ nodeId, status: next, reason });
       if (!res.ok) return setError(res.error);
       toast.success(`Status diubah menjadi ${NODE_STATUS_LABELS[next]}.`);
-      setOpen(false);
+      onOpenChange(false);
     });
   };
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (pending) return;
-        setOpen(o);
-        if (o) reset();
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          <PencilLine />
-          Ubah status
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={requestChange}>
       <DialogContent>
         <form onSubmit={submit} className="space-y-5">
           <DialogHeader>
@@ -120,7 +125,7 @@ export function StatusDialog({ nodeId, status }: { nodeId: string; status: NodeS
           </Field>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>
+            <Button type="button" variant="outline" onClick={() => requestChange(false)} disabled={pending}>
               Batal
             </Button>
             <Button type="submit" disabled={pending}>

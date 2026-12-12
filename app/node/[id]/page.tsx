@@ -32,7 +32,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Section } from "@/components/shared/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { NODE_STATUS_LABELS } from "@/lib/roadmap/constants";
 import { formatEstimate } from "@/lib/roadmap/display";
@@ -128,18 +127,9 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
             </span>
           </span>
           {estimate ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span
-                  tabIndex={0}
-                  aria-label={`Estimasi belajar ± ${estimate}`}
-                  className="inline-flex cursor-help items-center gap-1"
-                >
-                  <Clock className="size-3.5" aria-hidden />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Estimasi belajar: ± {estimate}</TooltipContent>
-            </Tooltip>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="size-3.5" aria-hidden />± {estimate}
+            </span>
           ) : null}
           {node.statusSource === "manual" ? <span className="text-xs">status diubah manual</span> : null}
           {node.status === "dikuasai" && node.reviewDueAt ? (

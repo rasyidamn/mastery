@@ -26,7 +26,7 @@ export function OutcomeRow({ index, statement, status, bloom, passCriteria, chil
       <details className="group rounded-xl border bg-card">
         <summary className="flex cursor-pointer list-none items-center gap-2 p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
           <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{index}.</span>
-          <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug">{statement}</span>
+          <span className="line-clamp-2 group-open:line-clamp-none min-w-0 flex-1 text-sm font-medium leading-snug">{statement}</span>
           <span
             className={cn(
               "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
