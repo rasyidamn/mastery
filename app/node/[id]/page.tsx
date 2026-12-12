@@ -1,28 +1,40 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   ClipboardCheck,
   Clock,
+  CornerDownRight,
+  Dumbbell,
+  History,
   Lightbulb,
   Lock,
   MessageSquare,
+  Milestone,
   Plus,
   RotateCcw,
+  StickyNote,
+  Target,
   XCircle,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
 
+import { MobileActionBar, MOBILE_ACTION_BAR_PADDING } from "@/components/layout/mobile-action-bar";
 import { NoteCard } from "@/components/notes/note-card";
-import { StatusDialog } from "@/components/roadmap/status-dialog";
+import { NodeActionsMenu } from "@/components/roadmap/node-actions-menu";
+import { OutcomeRow } from "@/components/roadmap/outcome-row";
+import { OutcomeRing } from "@/components/roadmap/outcome-ring";
 import { LockedBadge, StatusBadge } from "@/components/roadmap/status";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Section } from "@/components/shared/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { BLOOM_LABELS, NODE_STATUS_LABELS, OUTCOME_STATUS_LABELS } from "@/lib/roadmap/constants";
+import { NODE_STATUS_LABELS } from "@/lib/roadmap/constants";
 import { formatEstimate } from "@/lib/roadmap/display";
 import { cn } from "@/lib/utils";
 import { getNodeRoadmapId, getRoadmap, getStatusHistory, type NodeView } from "@/server/queries/roadmaps";
@@ -65,9 +77,14 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
   const review = byId(node.access.reviewPrereqs);
   const dependents = Object.values(roadmap.nodesById).filter((n) => n.prerequisiteIds.includes(node.id));
   const estimate = formatEstimate(node.estimateMinutes);
+  const locked = node.access.locked;
+  const learnHref = sessions[0] ? `/sesi/${sessions[0].id}` : `/node/${node.id}/belajar`;
+  const learnLabel = sessions[0] ? "Lanjutkan belajar" : "Mulai belajar";
+  const testHref = openTest ? `/uji/${openTest.id}` : `/node/${node.id}/uji`;
+  const testLabel = openTest ? "Lanjutkan uji" : "Uji akhir";
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className={cn("mx-auto max-w-5xl space-y-6", !locked && MOBILE_ACTION_BAR_PADDING)}>
       <nav aria-label="Lokasi" className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
         <Link href={`/roadmap/${roadmap.id}`} className="hover:text-foreground hover:underline">
           {roadmap.title}
@@ -82,57 +99,68 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <h1 className="text-2xl font-semibold tracking-tight">{node.title}</h1>
           <div className="flex shrink-0 flex-wrap gap-2 self-start">
-            {node.access.locked ? null : (
+            {locked ? null : (
               <Button asChild variant="outline">
-                <Link href={openTest ? `/uji/${openTest.id}` : `/node/${node.id}/uji`}>
+                <Link href={testHref}>
                   <ClipboardCheck />
-                  {openTest ? "Lanjutkan uji" : "Uji akhir"}
+                  {testLabel}
                 </Link>
               </Button>
             )}
-            {node.access.locked ? null : (
+            {locked ? null : (
               <Button asChild>
-                <Link href={sessions[0] ? `/sesi/${sessions[0].id}` : `/node/${node.id}/belajar`}>
+                <Link href={learnHref}>
                   <MessageSquare />
-                  {sessions[0] ? "Lanjutkan belajar" : "Mulai belajar"}
+                  {learnLabel}
                 </Link>
               </Button>
             )}
-            <StatusDialog nodeId={node.id} status={node.status} />
+            <NodeActionsMenu nodeId={node.id} status={node.status} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-          {node.access.locked ? <LockedBadge /> : null}
+          {locked ? <LockedBadge /> : null}
           <StatusBadge status={node.status} />
-          {node.statusSource === "manual" ? <span className="text-xs">(diubah manual)</span> : null}
+          <span className="inline-flex items-center gap-1.5">
+            <OutcomeRing done={node.outcomeProgress.done} total={node.outcomeProgress.total} />
+            <span className="tabular-nums">
+              {node.outcomeProgress.done}/{node.outcomeProgress.total} capaian lulus
+            </span>
+          </span>
+          {estimate ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  tabIndex={0}
+                  aria-label={`Estimasi belajar ± ${estimate}`}
+                  className="inline-flex cursor-help items-center gap-1"
+                >
+                  <Clock className="size-3.5" aria-hidden />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Estimasi belajar: ± {estimate}</TooltipContent>
+            </Tooltip>
+          ) : null}
+          {node.statusSource === "manual" ? <span className="text-xs">status diubah manual</span> : null}
           {node.status === "dikuasai" && node.reviewDueAt ? (
-            <span className="text-xs">Review berikutnya {formatDate(node.reviewDueAt)}</span>
+            <span className="text-xs">review berikutnya {formatDate(node.reviewDueAt)}</span>
           ) : null}
           {node.status === "perlu_diulang" ? (
             <Link href="/review" className="text-xs text-orange-700 underline-offset-2 hover:underline dark:text-orange-400">
               Ada di daftar review
             </Link>
           ) : null}
-          <span className="tabular-nums">
-            {node.outcomeProgress.done}/{node.outcomeProgress.total} capaian lulus
-          </span>
-          {estimate ? (
-            <span className="inline-flex items-center gap-1">
-              <Clock className="size-3.5" aria-hidden />± {estimate}
-            </span>
-          ) : null}
         </div>
         {node.summary ? <p className="text-muted-foreground">{node.summary}</p> : null}
       </header>
 
-      {node.access.locked ? (
+      {locked ? (
         <Alert>
           <Lock />
           <AlertTitle>Node ini masih terkunci</AlertTitle>
           <AlertDescription>
-            <p>Mode berurutan: kuasai dulu prasyarat berikut.</p>
             <NodeLinks nodes={unmet} />
-            <p className="mt-1">Atau ganti roadmap ke mode bebas untuk membuka semua node.</p>
+            <p className="mt-1">Mode berurutan: kuasai prasyarat di atas, atau ganti ke mode bebas.</p>
           </AlertDescription>
         </Alert>
       ) : unmet.length ? (
@@ -141,10 +169,15 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
           <AlertTitle>Prasyarat belum dikuasai</AlertTitle>
           <AlertDescription>
             <NodeLinks nodes={unmet} />
-            <p className="mt-1">
-              Di chat tutor, AI akan mengajukan 1–2 pertanyaan cepat tentang prasyarat ini dulu. Keputusan lanjut atau
-              mundur tetap di tangan Anda.
-            </p>
+            <details className="mt-1">
+              <summary className="cursor-pointer list-none text-xs underline-offset-2 hover:underline [&::-webkit-details-marker]:hidden">
+                AI akan memeriksa prasyarat ini dulu
+              </summary>
+              <p className="mt-1 text-xs">
+                Di sesi pertama, tutor mengajukan 1–2 pertanyaan cepat tentang prasyarat di atas. Lanjut atau mundur,
+                keputusan tetap di tangan Anda.
+              </p>
+            </details>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -158,226 +191,235 @@ export default async function NodePage({ params }: PageProps<"/node/[id]">) {
         </Alert>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-6">
-          <Section title="Capaian belajar">
-            <ol className="space-y-3">
-              {node.outcomes.map((o, i) => (
-                <li key={o.id} className="space-y-2 rounded-xl border bg-card p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="font-medium leading-snug">
-                      <span className="text-muted-foreground">{i + 1}. </span>
-                      {o.statement}
-                    </p>
-                    <span
-                      className={cn(
-                        "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
-                        o.status === "lulus"
-                          ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300"
-                          : "bg-muted text-muted-foreground ring-border",
-                      )}
-                    >
-                      {OUTCOME_STATUS_LABELS[o.status]}
+      <Section icon={Target} title="Capaian belajar" count={node.outcomes.length}>
+        <ol className="space-y-2">
+          {node.outcomes.map((o, i) => (
+            <OutcomeRow
+              key={o.id}
+              index={i + 1}
+              statement={o.statement}
+              status={o.status}
+              bloom={o.bloom}
+              passCriteria={o.passCriteria}
+            >
+              {evidence[o.id] ? (
+                <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  {evidence[o.id].passed ? (
+                    <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <XCircle className="size-3.5 text-red-600 dark:text-red-400" />
+                  )}
+                  Uji terakhir: {evidence[o.id].passed ? "lulus" : "tidak lulus"}
+                  {evidence[o.id].hinted ? " (memakai petunjuk)" : ""} · {formatDateTime(evidence[o.id].gradedAt)} ·{" "}
+                  <Link href={`/uji/${evidence[o.id].attemptId}`} className="underline underline-offset-2 hover:text-foreground">
+                    lihat bukti
+                  </Link>
+                </p>
+              ) : null}
+            </OutcomeRow>
+          ))}
+        </ol>
+      </Section>
+
+      {node.practice ? (
+        <Section icon={Dumbbell} title="Latihan">
+          <p className="text-sm whitespace-pre-line">{node.practice}</p>
+        </Section>
+      ) : null}
+
+      <Section
+        icon={MessageSquare}
+        title="Sesi belajar"
+        count={sessions.length || undefined}
+        action={
+          locked ? null : (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/node/${node.id}/belajar`}>
+                {sessions.length ? <Plus /> : <MessageSquare />}
+                {sessions.length ? "Sesi baru" : "Mulai belajar"}
+              </Link>
+            </Button>
+          )
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {locked
+              ? "Chat tutor terbuka setelah node ini tidak terkunci."
+              : sessions.length
+                ? "Lanjutkan sesi terakhir, atau mulai sesi baru."
+                : "Cek awal, materi bertahap, dan latihan bersama AI tutor."}
+          </p>
+          {sessions.length ? (
+            <ul className="divide-y rounded-xl border">
+              {sessions.map((s) => (
+                <li key={s.id}>
+                  <Link
+                    href={`/sesi/${s.id}`}
+                    className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                  >
+                    <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {s.messageCount} pesan · {formatDateTime(s.updatedAt)}
                     </span>
-                  </div>
-                  <p className="text-xs">
-                    <span className="rounded bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
-                      Bloom: {BLOOM_LABELS[o.bloom]}
-                    </span>
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">Kriteria lulus: </span>
-                    {o.passCriteria}
-                  </p>
-                  {evidence[o.id] ? (
-                    <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      {evidence[o.id].passed ? (
-                        <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                      ) : (
-                        <XCircle className="size-3.5 text-red-600 dark:text-red-400" />
-                      )}
-                      Uji terakhir: {evidence[o.id].passed ? "lulus" : "tidak lulus"}
-                      {evidence[o.id].hinted ? " (memakai petunjuk)" : ""} · {formatDateTime(evidence[o.id].gradedAt)} ·
-                      <Link href={`/uji/${evidence[o.id].attemptId}`} className="underline underline-offset-2 hover:text-foreground">
-                        lihat bukti
-                      </Link>
-                    </p>
-                  ) : null}
+                  </Link>
                 </li>
               ))}
-            </ol>
-          </Section>
-
-          {node.practice ? (
-            <Section title="Latihan">
-              <p className="text-sm whitespace-pre-line">{node.practice}</p>
-            </Section>
+            </ul>
           ) : null}
+        </div>
+      </Section>
 
-          <Section title="Sesi belajar">
-            <div className="space-y-3 rounded-2xl border bg-card p-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-muted-foreground">
-                  {node.access.locked
-                    ? "Chat tutor terbuka setelah node ini tidak terkunci."
-                    : sessions.length
-                      ? "Lanjutkan sesi sebelumnya atau mulai sesi baru."
-                      : "Belajar bersama AI tutor: cek awal, materi bertahap, dan latihan."}
-                </p>
-                {node.access.locked ? null : (
-                  <Button asChild variant="outline" className="shrink-0 self-start sm:self-auto">
-                    <Link href={`/node/${node.id}/belajar`}>
-                      {sessions.length ? <Plus /> : <MessageSquare />}
-                      {sessions.length ? "Sesi baru" : "Mulai belajar"}
-                    </Link>
-                  </Button>
-                )}
-              </div>
-              {sessions.length ? (
-                <ul className="divide-y rounded-xl border">
-                  {sessions.map((s) => (
-                    <li key={s.id}>
-                      <Link
-                        href={`/sesi/${s.id}`}
-                        className="flex items-center gap-3 px-3 py-2.5 text-sm hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
-                      >
-                        <MessageSquare className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 truncate">{s.title}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {s.messageCount} pesan · {formatDateTime(s.updatedAt)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          </Section>
+      <Section id="catatan" icon={StickyNote} title="Catatan" count={memory.notes.length} className="scroll-mt-16">
+        {memory.notes.length ? (
+          <div className="space-y-3">
+            {memory.notes.map((n) => (
+              <NoteCard
+                key={n.id}
+                note={n}
+                outcomeLabel={n.number ? `Capaian ${n.number}: ${node.outcomes[n.number - 1]?.statement ?? ""}` : null}
+                updatedLabel={formatDateTime(n.updatedAt)}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon={StickyNote}>
+            Belum ada catatan. Blok jawaban tutor di sesi belajar bisa dijadikan catatan.
+          </EmptyState>
+        )}
+      </Section>
 
-          <section id="catatan" className="scroll-mt-16 space-y-3">
-            <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">Catatan</h2>
-            {memory.notes.length ? (
-              memory.notes.map((n) => (
-                <NoteCard
-                  key={n.id}
-                  note={n}
-                  outcomeLabel={n.number ? `Capaian ${n.number}: ${node.outcomes[n.number - 1]?.statement ?? ""}` : null}
-                  updatedLabel={formatDateTime(n.updatedAt)}
-                />
-              ))
-            ) : (
-              <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-                Belum ada catatan. Di sesi belajar, blok bagian jawaban tutor yang ingin kamu simpan, lalu tekan{" "}
-                <em>Jadikan catatan</em>. AI akan merapikannya menjadi catatan di sini.
-              </p>
-            )}
-          </section>
-
-          <Section title="Kesalahan yang pernah dibuat">
-            {activeMistakes.length ? (
-              <ul className="space-y-2">
-                {activeMistakes.map((m) => (
-                  <li key={m.id} className="space-y-1 rounded-xl border border-orange-500/30 bg-orange-500/5 p-3 text-sm">
-                    <p className="flex items-start gap-2">
+      <Section icon={AlertTriangle} title="Kesalahan yang pernah dibuat" count={activeMistakes.length || undefined}>
+        <div className="space-y-3">
+          {activeMistakes.length ? (
+            <ul className="space-y-2">
+              {activeMistakes.map((m) => (
+                <li key={m.id}>
+                  <details className="group rounded-xl border border-orange-500/30 bg-orange-500/5 px-3 py-2 text-sm">
+                    <summary className="flex cursor-pointer list-none items-start gap-2 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-orange-600 dark:text-orange-400" />
-                      <span>
+                      <span className="min-w-0 flex-1">
                         {m.number ? <span className="text-muted-foreground">[Capaian {m.number}] </span> : null}
                         {m.description}
                       </span>
-                    </p>
-                    <p className="flex items-start gap-2 text-muted-foreground">
-                      <Lightbulb className="mt-0.5 size-4 shrink-0" />
-                      <span>{m.correction}</span>
-                    </p>
-                    <p className="pl-6 text-xs text-muted-foreground">
-                      Aktif · dari {m.source === "uji" ? "uji akhir" : m.source === "review" ? "review" : "sesi belajar"} · {formatDateTime(m.createdAt)}
-                    </p>
+                      <ChevronDown
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                        aria-hidden
+                      />
+                    </summary>
+                    <div className="mt-2 space-y-1 pl-6">
+                      <p className="flex items-start gap-2 text-muted-foreground">
+                        <Lightbulb className="mt-0.5 size-4 shrink-0" />
+                        <span>{m.correction}</span>
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Aktif · dari {m.source === "uji" ? "uji akhir" : m.source === "review" ? "review" : "sesi belajar"}{" "}
+                        · {formatDateTime(m.createdAt)}
+                      </p>
+                    </div>
+                  </details>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={AlertTriangle}>Tidak ada kesalahan aktif.</EmptyState>
+          )}
+          {resolvedMistakes.length ? (
+            <details className="rounded-xl border p-3 text-sm">
+              <summary className="cursor-pointer text-muted-foreground">
+                {resolvedMistakes.length} kesalahan sudah teratasi
+              </summary>
+              <ul className="mt-3 space-y-3">
+                {resolvedMistakes.map((m) => (
+                  <li key={m.id} className="space-y-0.5 border-l-2 border-emerald-500/40 pl-3">
+                    <p className="line-through decoration-muted-foreground/50">{m.description}</p>
+                    <p className="text-muted-foreground">{m.correction}</p>
+                    {m.resolvedEvidence ? <p className="text-xs text-muted-foreground italic">Bukti: {m.resolvedEvidence}</p> : null}
+                    {m.resolvedAt ? <p className="text-xs text-muted-foreground">Teratasi {formatDateTime(m.resolvedAt)}</p> : null}
                   </li>
                 ))}
               </ul>
-            ) : (
-              <Empty>Tidak ada kesalahan aktif.</Empty>
-            )}
-            {resolvedMistakes.length ? (
-              <details className="rounded-xl border p-3 text-sm">
-                <summary className="cursor-pointer text-muted-foreground">{resolvedMistakes.length} kesalahan sudah teratasi</summary>
-                <ul className="mt-3 space-y-3">
-                  {resolvedMistakes.map((m) => (
-                    <li key={m.id} className="space-y-0.5 border-l-2 border-emerald-500/40 pl-3">
-                      <p className="line-through decoration-muted-foreground/50">{m.description}</p>
-                      <p className="text-muted-foreground">{m.correction}</p>
-                      {m.resolvedEvidence ? <p className="text-xs text-muted-foreground italic">Bukti: {m.resolvedEvidence}</p> : null}
-                      {m.resolvedAt ? <p className="text-xs text-muted-foreground">Teratasi {formatDateTime(m.resolvedAt)}</p> : null}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </Section>
-
+            </details>
+          ) : null}
         </div>
+      </Section>
 
-        <aside className="space-y-6">
-          <Section title="Prasyarat">
-            {prereqs.length ? <NodeLinks nodes={prereqs} withStatus /> : <Empty>Tidak ada prasyarat.</Empty>}
-          </Section>
-          <Section title="Menjadi prasyarat untuk">
-            {dependents.length ? <NodeLinks nodes={dependents} withStatus /> : <Empty>Tidak ada.</Empty>}
-          </Section>
-          <Section title="Riwayat uji akhir">
-            {tests.length ? (
-              <ol className="space-y-2 text-sm">
-                {tests.map((t) => (
-                  <li key={t.id}>
-                    <Link href={`/uji/${t.id}`} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 hover:bg-muted/50">
-                      <span className="text-muted-foreground">{formatDateTime(t.finishedAt ?? t.createdAt)}</span>
-                      <span className="font-medium tabular-nums">
-                        {t.state === "berlangsung" ? "Berlangsung" : `${t.passed}/${t.total} lulus`}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <Empty>Belum pernah uji akhir.</Empty>
-            )}
-          </Section>
-          <Section title="Riwayat status">
-            {history.length ? (
-              <ol className="space-y-3 text-sm">
-                {history.map((h) => (
-                  <li key={h.id} className="space-y-0.5 border-l-2 pl-3">
-                    <p>
-                      {NODE_STATUS_LABELS[h.fromStatus]} → <span className="font-medium">{NODE_STATUS_LABELS[h.toStatus]}</span>
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {h.source === "manual" ? "Manual" : "Otomatis"} · {formatDateTime(h.createdAt)}
-                    </p>
-                    {h.reason ? <p className="text-xs text-muted-foreground italic">“{h.reason}”</p> : null}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <Empty>Belum ada perubahan.</Empty>
-            )}
-          </Section>
-        </aside>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Section icon={Milestone} title="Prasyarat" count={prereqs.length} collapsible>
+          {prereqs.length ? (
+            <NodeLinks nodes={prereqs} withStatus />
+          ) : (
+            <EmptyState icon={Milestone}>Tidak ada prasyarat.</EmptyState>
+          )}
+        </Section>
+        <Section icon={CornerDownRight} title="Menjadi prasyarat untuk" count={dependents.length} collapsible>
+          {dependents.length ? (
+            <NodeLinks nodes={dependents} withStatus />
+          ) : (
+            <EmptyState icon={CornerDownRight}>Tidak ada.</EmptyState>
+          )}
+        </Section>
+        <Section icon={ClipboardCheck} title="Riwayat uji akhir" count={tests.length} collapsible>
+          {tests.length ? (
+            <ol className="space-y-2 text-sm">
+              {tests.map((t) => (
+                <li key={t.id}>
+                  <Link
+                    href={`/uji/${t.id}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 hover:bg-muted/50"
+                  >
+                    <span className="text-muted-foreground">{formatDateTime(t.finishedAt ?? t.createdAt)}</span>
+                    <span className="font-medium tabular-nums">
+                      {t.state === "berlangsung" ? "Berlangsung" : `${t.passed}/${t.total} lulus`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <EmptyState icon={ClipboardCheck}>Belum pernah uji akhir.</EmptyState>
+          )}
+        </Section>
+        <Section icon={History} title="Riwayat status" count={history.length} collapsible>
+          {history.length ? (
+            <ol className="space-y-3 text-sm">
+              {history.map((h) => (
+                <li key={h.id} className="space-y-0.5 border-l-2 pl-3">
+                  <p>
+                    {NODE_STATUS_LABELS[h.fromStatus]} → <span className="font-medium">{NODE_STATUS_LABELS[h.toStatus]}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {h.source === "manual" ? "Manual" : "Otomatis"} · {formatDateTime(h.createdAt)}
+                  </p>
+                  {h.reason ? <p className="text-xs text-muted-foreground italic">“{h.reason}”</p> : null}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <EmptyState icon={History}>Belum ada perubahan.</EmptyState>
+          )}
+        </Section>
       </div>
+
+      {locked ? null : (
+        <MobileActionBar>
+          <Button asChild className="flex-1">
+            <Link href={learnHref}>
+              <MessageSquare />
+              {learnLabel}
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="flex-1">
+            <Link href={testHref}>
+              <ClipboardCheck />
+              {testLabel}
+            </Link>
+          </Button>
+        </MobileActionBar>
+      )}
     </div>
   );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
 function NodeLinks({ nodes, withStatus = false }: { nodes: NodeView[]; withStatus?: boolean }) {
