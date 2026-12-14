@@ -24,33 +24,33 @@ import { STATUS_STYLES } from "./status";
 /**
  * Dialog ubah status manual (SPEC §7: wajib alasan, tercatat di riwayat). Dikontrol pemanggil
  * (open/onOpenChange) — dibuka lewat menu "⋯" di halaman node, bukan lewat tombol sendiri.
+ * Pemanggil memasang `key` berdasarkan open supaya state form segar setiap kali dibuka.
  */
 export function StatusDialog({
   nodeId,
   status,
   open,
   onOpenChange,
+  onCloseAutoFocus,
 }: {
   nodeId: string;
   status: NodeStatus;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Diteruskan ke DialogContent. Tanpa DialogTrigger, pemulihan fokus bawaan Radix jatuh ke
+   * <body>; pemanggil memakai ini untuk mengembalikan fokus ke pemicunya sendiri.
+   */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const [next, setNext] = useState<NodeStatus>(status);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const reset = () => {
-    setNext(status);
-    setReason("");
-    setError(null);
-  };
-
   const requestChange = (o: boolean) => {
     if (pending) return;
     onOpenChange(o);
-    if (o) reset();
   };
 
   const submit = (e: React.FormEvent) => {
@@ -67,7 +67,7 @@ export function StatusDialog({
 
   return (
     <Dialog open={open} onOpenChange={requestChange}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <form onSubmit={submit} className="space-y-5">
           <DialogHeader>
             <DialogTitle>Ubah status secara manual</DialogTitle>
